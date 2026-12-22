@@ -3,6 +3,9 @@
  *
  * Roda no Google Apps Script e guarda tudo em uma planilha Google.
  * Instalação: veja o README.md. Execute configurar() uma única vez.
+ *
+ * O script vive dentro da planilha e só tem acesso a ela:
+ * @OnlyCurrentDoc
  */
 
 const FUSO = 'America/Sao_Paulo';
@@ -85,16 +88,9 @@ const ABAS = {
 
 /* ---------- Instalação ---------- */
 
-/** Execute uma vez no editor. Cria a planilha e cadastra você como coordenação. */
+/** Execute uma vez no editor. Cria as abas e cadastra você como coordenação. */
 function configurar() {
-  const props = PropertiesService.getScriptProperties();
-  let planilha;
-  if (props.getProperty('PLANILHA_ID')) {
-    planilha = SpreadsheetApp.openById(props.getProperty('PLANILHA_ID'));
-  } else {
-    planilha = SpreadsheetApp.create('Reservas do laboratório');
-    props.setProperty('PLANILHA_ID', planilha.getId());
-  }
+  const planilha = SpreadsheetApp.getActiveSpreadsheet();
   planilha.setSpreadsheetTimeZone(FUSO);
   Object.keys(ABAS).forEach(function (nome) {
     if (planilha.getSheetByName(nome)) return;
@@ -454,9 +450,9 @@ function expandir_(base, itens, ate) {
 /* ---------- Planilha ---------- */
 
 function aba_(nome) {
-  const id = PropertiesService.getScriptProperties().getProperty('PLANILHA_ID');
-  if (!id) throw new Error('Execute configurar() antes de publicar.');
-  return SpreadsheetApp.openById(id).getSheetByName(nome);
+  const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nome);
+  if (!aba) throw new Error('Aba ' + nome + ' não encontrada. Execute configurar().');
+  return aba;
 }
 
 function ler_(nome) {

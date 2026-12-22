@@ -8,9 +8,9 @@ Site e sistema de reservas do Laboratório de Ciência de Dados e Estatística (
 
 ## Ativar as reservas
 
-1. Abra [script.new](https://script.new) com a conta Google que será dona da planilha.
+1. Crie uma [planilha Google](https://sheets.new) e abra **Extensões > Apps Script**. O script só tem acesso a essa planilha.
 2. Apague o conteúdo e cole o arquivo `backend/Code.gs`. Salve.
-3. Escolha a função `configurar`, clique em **Executar** e autorize. O registro de execução mostra o link da planilha criada.
+3. Escolha a função `configurar`, clique em **Executar** e autorize. As abas aparecem na planilha.
 4. Clique em **Implantar > Nova implantação > App da Web**. Em "Executar como", escolha **Eu**. Em "Quem pode acessar", escolha **Qualquer pessoa**.
 5. Copie o endereço que termina em `/exec` para `js/config.js`.
 6. Na aba `Professores` da planilha, cadastre os professores do IME.

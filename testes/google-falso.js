@@ -5,7 +5,6 @@
     const agora = opcoes.agora || (() => new Date());
     const emails = [];
     const cache = new Map();
-    const props = new Map();
     const abas = new Map();
     let travado = false;
 
@@ -44,8 +43,7 @@
       emails, planilha,
       globais: {
         Date: DataFalsa,
-        SpreadsheetApp: { create: () => planilha, openById: () => planilha, flush() {} },
-        PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) || null, setProperty: (k, v) => props.set(k, v) }) },
+        SpreadsheetApp: { getActiveSpreadsheet: () => planilha, flush() {} },
         CacheService: {
           getScriptCache: () => ({
             get(k) { const x = cache.get(k); return x && x.ate > agora().getTime() ? x.v : null; },
