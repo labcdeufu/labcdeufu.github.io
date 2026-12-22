@@ -4,8 +4,8 @@
   const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const estado = {
-    semana: null, agenda: null, visivel: 0, escolha: new Map(), pedido: 0,
-    token: localStorage.getItem('labcde-token') || sessionStorage.getItem('labcde-token'), pessoa: null,
+    semana: null, agenda: null, dias: new Map(), visivel: 0, escolha: new Map(), pedido: 0, modo: 'datas', atualizada: 0,
+    token: localStorage.getItem('labcde-token') || sessionStorage.getItem('labcde-token'), pessoa: null, minhas: [],
   };
 
   /* ---------- Comunicação ---------- */
@@ -33,6 +33,7 @@
   function definirSessao(token, pessoa, lembrar) {
     estado.token = token;
     estado.pessoa = pessoa;
+    if (!token) estado.minhas = [];
     localStorage.removeItem('labcde-token');
     sessionStorage.removeItem('labcde-token');
     if (token) (lembrar ? localStorage : sessionStorage).setItem('labcde-token', token);
@@ -50,6 +51,7 @@
   const segundaDe = (data) => somar(data, -((diaDaSemana(data) + 6) % 7));
   const curta = (data) => data.slice(8) + '/' + data.slice(5, 7);
   const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const agora = () => new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16);
   const tituloSemana = (seg) => {
     const sab = somar(seg, 5);
     const [m1, m2] = [MESES[seg.slice(5, 7) - 1], MESES[sab.slice(5, 7) - 1]];
@@ -89,39 +91,73 @@
 
   /* ---------- Agenda ---------- */
 
-  async function carregar(semana) {
-    const pedido = ++estado.pedido;
-    $('grade').classList.add('carregando');
-    try {
-      const r = await api('agenda', { inicio: semana });
-      if (pedido !== estado.pedido) return;
-      if (estado.token && !r.pessoa) definirSessao(null, null);
-      else estado.pessoa = r.pessoa;
-      const primeira = !estado.agenda;
-      estado.agenda = r;
-      estado.semana = semana;
-      if (primeira) {
-        // Fora do período letivo, abre no início do próximo semestre.
-        const dia = r.agora.slice(0, 10);
-        const dentro = r.semestres.some((s) => s.inicio <= dia && dia <= s.fim);
-        const proximo = r.semestres.filter((s) => s.inicio > dia).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
-        estado.visivel = dentro ? Math.min((diaDaSemana(dia) + 6) % 7, 5) : 0;
-        if (!dentro && proximo) return carregar(segundaDe(proximo.inicio));
-      }
-      avisar(estado.agenda.dias.every((d) => !d.semestre) ? 'Esta semana está fora do período letivo. Não há reservas.' : '');
-      desenharConta();
-      desenharGrade();
-      desenharSelecao();
-    } catch (erro) {
-      if (pedido !== estado.pedido) return;
-      avisar(erro.message);
-      if (!estado.agenda) {
-        $('grade').replaceChildren(el('p', { class: 'carregar' },
-          el('button', { type: 'button', class: 'forte', onclick: () => location.reload() }, 'Tentar de novo')));
-      }
-    } finally {
-      if (pedido === estado.pedido) $('grade').classList.remove('carregando');
+  /** Recebe a agenda inteira de uma vez. Trocar de semana não consulta o servidor. */
+  function usarAgenda(agenda) {
+    const primeira = !estado.agenda;
+    estado.agenda = agenda;
+    estado.dias = new Map(agenda.dias.map((d) => [d.data, d]));
+    if (primeira) {
+      // Fora do período letivo, abre no início do próximo semestre.
+      const dia = hoje();
+      const dentro = agenda.semestres.some((s) => s.inicio <= dia && dia <= s.fim);
+      const proximo = agenda.semestres.map((s) => s.inicio).filter((i) => i > dia).sort()[0];
+      estado.visivel = dentro ? Math.min((diaDaSemana(dia) + 6) % 7, 5) : 0;
+      estado.semana = segundaDe(!dentro && proximo ? proximo : dia);
     }
+    // Um horário escolhido pode ter sido ocupado por outra pessoa.
+    for (const [chave, e] of estado.escolha) if (ocupacaoEm(diaDe(e.data), periodo(e.periodo))) estado.escolha.delete(chave);
+    desenharGrade();
+    desenharSelecao();
+  }
+
+  function guardarAgenda(agenda) {
+    estado.atualizada = Date.now();
+    try { localStorage.setItem('labcde-agenda', JSON.stringify(agenda)); } catch { /* sem espaço: só perde a abertura rápida */ }
+  }
+
+  function usarPessoa(dados) {
+    estado.pessoa = dados.pessoa;
+    estado.minhas = dados.reservas;
+    desenharConta();
+  }
+
+  /** Mostra na hora a última agenda vista neste aparelho e busca a atual em seguida. */
+  async function atualizar() {
+    const pedido = ++estado.pedido;
+    $('atualizando').hidden = !estado.agenda;
+    const [agenda, pessoa] = await Promise.allSettled([api('agenda'), estado.token ? api('minhas') : null]);
+    if (pedido !== estado.pedido) return;
+    $('atualizando').hidden = true;
+    if (pessoa.status === 'fulfilled' && pessoa.value) usarPessoa(pessoa.value);
+    if (agenda.status === 'fulfilled') {
+      guardarAgenda(agenda.value);
+      usarAgenda(agenda.value);
+      avisar('');
+    } else if (estado.agenda) {
+      desenharGrade();
+      avisar('Não foi possível atualizar a agenda. Confira sua conexão: os horários podem ter mudado.');
+    } else {
+      avisar(agenda.reason.message);
+      $('grade').replaceChildren(el('p', { class: 'carregar' },
+        el('button', { type: 'button', class: 'forte', onclick: () => location.reload() }, 'Tentar de novo')));
+    }
+  }
+
+  /** Depois de reservar ou cancelar, o servidor já devolve tudo atualizado. */
+  function receber(r) {
+    estado.pedido++;
+    $('atualizando').hidden = true;
+    usarPessoa(r.minhas);
+    guardarAgenda(r.agenda);
+    usarAgenda(r.agenda);
+  }
+
+  const diaDe = (data) => estado.dias.get(data) || { data, semestre: null, reposicao: null, ocupacoes: [] };
+  const diasDaSemana = () => [0, 1, 2, 3, 4, 5].map((i) => diaDe(somar(estado.semana, i)));
+
+  function irPara(semana) {
+    estado.semana = semana;
+    desenharGrade();
   }
 
   function avisar(texto) {
@@ -130,7 +166,14 @@
   }
 
   function desenharGrade() {
-    const { periodos, dias, agora } = estado.agenda;
+    const { periodos, semestres } = estado.agenda;
+    const dias = diasDaSemana();
+    const ultimo = semestres.map((s) => s.fim).sort().at(-1);
+    $('anterior').disabled = estado.semana <= segundaDe(hoje());
+    $('proxima').disabled = !ultimo || estado.semana >= segundaDe(ultimo);
+    $('ir-data').min = hoje();
+    $('ir-data').max = ultimo || '';
+    $('fora-periodo').hidden = dias.some((d) => d.semestre);
     $('titulo-semana').textContent = tituloSemana(estado.semana);
     $('ir-data').value = estado.semana;
     const classe = (i) => (i === estado.visivel ? 'visivel' : '');
@@ -141,7 +184,7 @@
     }, DIAS[i + 1].slice(0, 3), el('small', {}, d.data.slice(8)))));
 
     const cabeca = el('tr', {}, el('th', { class: 'hora', scope: 'col' }, 'Horário'), ...dias.map((d, i) => el('th', {
-      scope: 'col', 'data-dia': String(i), class: `${classe(i)} ${d.data === agora.slice(0, 10) ? 'hoje' : ''}`,
+      scope: 'col', 'data-dia': String(i), class: `${classe(i)} ${d.data === hoje() ? 'hoje' : ''}`,
     }, DIAS[i + 1], el('small', {}, curta(d.data) + (d.reposicao ? `, aulas de ${d.reposicao}` : '')))));
 
     const corpo = el('tbody');
@@ -161,10 +204,11 @@
     const td = (classe, ...f) => el('td', { 'data-dia': String(i), class: `${classe} ${visivel}` }, ...f);
     const onde = `${DIAS[i + 1]}, ${curta(dia.data)}, ${p.inicio}`;
     if (o) {
-      const tipo = o.minha ? 'minha' : o.tipo;
+      const minha = estado.minhas.some((m) => m.id === o.id);
+      const tipo = minha ? 'minha' : o.tipo;
       const segue = anterior && ocupacaoEm(dia, anterior) === o;
       const texto = segue ? [] : [o.titulo, o.professor && el('small', {}, o.professor)];
-      if (o.podeCancelar) {
+      if (o.tipo === 'reserva' && (minha || estado.pessoa?.coordenador)) {
         return td(tipo + (segue ? ' segue' : ''), el('button', {
           type: 'button', class: 'ocupada', 'aria-label': `${onde}: ${o.titulo}, ${o.professor}. Ver reserva`,
           onclick: () => janelaReserva(dia.data, o),
@@ -172,7 +216,7 @@
       }
       return td(tipo + (segue ? ' segue' : ''), el('div', { class: 'ocupada', title: o.titulo }, ...texto));
     }
-    if (!dia.semestre || `${dia.data} ${p.inicio}` <= estado.agenda.agora) return td('fora');
+    if (!dia.semestre || `${dia.data} ${p.inicio}` <= agora()) return td('fora');
     const chave = `${dia.data}|${p.id}`;
     return td('', el('button', {
       type: 'button', class: 'vaga', 'aria-pressed': String(estado.escolha.has(chave)), 'aria-label': `Reservar ${onde}`,
@@ -193,9 +237,23 @@
   function desenharSelecao() {
     const itens = itensEscolhidos();
     $('selecao').hidden = !itens.length;
+    const semanal = estado.modo === 'semanal';
+    const lista = itens.map(semanal ? (i) => `${DIAS[diaDaSemana(i.data)]}: ${faixas(i.periodos)}` : descrever);
     $('selecao-texto').replaceChildren(
-      el('strong', {}, estado.escolha.size === 1 ? '1 horário escolhido' : `${estado.escolha.size} horários escolhidos`),
-      el('span', {}, itens.map(descrever).join('; ')));
+      el('strong', {}, (estado.escolha.size === 1 ? '1 horário escolhido' : `${estado.escolha.size} horários escolhidos`) + (semanal ? ', toda semana' : '')),
+      el('span', {}, lista.slice(0, 3).join('; ') + (lista.length > 3 ? ` e mais ${lista.length - 3}` : '')));
+  }
+
+  const EXPLICACAO = {
+    datas: 'Toque em todos os horários que quiser. Você pode mudar de dia e de semana e continuar escolhendo. No fim, toque em Continuar.',
+    semanal: 'Toque nos horários da sua aula em uma semana só. O sistema repete toda semana até o fim do semestre, ou até o dia que você escolher, e pula os feriados.',
+  };
+
+  function escolherModo(modo) {
+    estado.modo = modo;
+    document.querySelectorAll('[data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
+    $('explicacao').textContent = EXPLICACAO[modo];
+    if (estado.agenda) desenharSelecao();
   }
 
   function limparEscolha() {
@@ -217,7 +275,6 @@
     await api('sair').catch(() => {});
     definirSessao(null, null);
     limparEscolha();
-    carregar(estado.semana);
   }
 
   /* ---------- Janelas ---------- */
@@ -269,7 +326,8 @@
     abrir('Digite o código', formulario('Entrar', async ({ codigo }) => {
       const r = await api('entrar', { email, codigo, lembrar: lembrar.checked });
       definirSessao(r.token, r.pessoa, lembrar.checked);
-      await carregar(estado.semana);
+      usarPessoa(r);
+      desenharGrade();
       if (depois) depois(); else fechar();
     }, el('p', {}, `Enviamos um código de 6 números para ${email}. Abra seu e-mail e digite o código aqui. Se não achar, olhe no spam.`),
     el('label', {}, 'Código', campo),
@@ -278,7 +336,7 @@
 
   function diasUteisAte(data) {
     let n = 0;
-    for (let d = somar(estado.agenda.agora.slice(0, 10), 1); d <= data; d = somar(d, 1)) if (diaDaSemana(d) % 6) n++;
+    for (let d = somar(hoje(), 1); d <= data; d = somar(d, 1)) if (diaDaSemana(d) % 6) n++;
     return n;
   }
 
@@ -289,20 +347,28 @@
     const { antecedencia, semestres } = estado.agenda;
     const semestre = semestres.find((s) => s.inicio <= itens[0].data && itens[0].data <= s.fim);
     const ate = el('input', { name: 'repetirAte', type: 'date', min: itens.at(-1).data, max: semestre?.fim, value: semestre?.fim });
-    const campoAte = el('label', { hidden: true }, 'Até que dia?', ate);
+    const campoAte = el('label', { hidden: true }, el('span', {}, 'Repetir até ', el('small', {}, '(já está no fim do semestre)')), ate);
     const mudarRepeticao = () => { campoAte.hidden = !repetir.checked; ate.required = repetir.checked; };
-    const umaVez = el('input', { type: 'radio', name: 'repetir', value: 'nao', checked: true, onchange: mudarRepeticao });
-    const repetir = el('input', { type: 'radio', name: 'repetir', value: 'sim', onchange: mudarRepeticao });
+    const semanal = estado.modo === 'semanal';
+    const umaVez = el('input', { type: 'radio', name: 'repetir', value: 'nao', checked: !semanal, onchange: mudarRepeticao });
+    const repetir = el('input', { type: 'radio', name: 'repetir', value: 'sim', checked: semanal, onchange: mudarRepeticao });
+    mudarRepeticao();
+    const rotuloNome = el('span', {}, 'Nome da disciplina');
+    const nome = el('input', { name: 'disciplina', required: true, maxlength: '120', placeholder: 'Ex.: Estatística Computacional' });
+    const tipo = (valor, texto, exemplo) => el('label', { class: 'opcao' }, el('input', {
+      type: 'radio', name: 'tipo', value: valor, checked: valor === 'disciplina',
+      onchange: () => { rotuloNome.textContent = `Nome da ${valor}`; nome.placeholder = exemplo; nome.focus(); },
+    }), texto);
     let pular = false;
 
     const f = formulario('Confirmar reserva', async (d) => {
       try {
         const r = await api('reservar', {
-          itens, disciplina: d.disciplina, usuarios: Number(d.usuarios), software: d.software,
+          itens, tipo: d.tipo, disciplina: d.disciplina, usuarios: Number(d.usuarios), software: d.software,
           repetirAte: repetir.checked ? d.repetirAte : undefined, pularConflitos: pular,
         });
         estado.escolha.clear();
-        await carregar(estado.semana);
+        receber(r);
         janelaPronto(r);
       } catch (x) {
         if (x.entrar) return janelaEntrar(janelaReservar);
@@ -316,11 +382,13 @@
     el('ul', { class: 'itens' }, ...itens.map((i) => el('li', {}, descrever(i)))),
     diasUteisAte(itens[0].data) < antecedencia.dias && el('p', { class: 'nota' },
       `Faltam menos de ${antecedencia.dias} dias úteis. Se precisar de instalação de software, fale antes com o técnico.`),
-    el('label', {}, 'Disciplina ou atividade', el('input', { name: 'disciplina', required: true, maxlength: '120' })),
+    el('fieldset', {}, el('legend', {}, 'A reserva é para:'), el('div', { class: 'opcoes' },
+      tipo('disciplina', 'Disciplina', 'Ex.: Estatística Computacional'), tipo('atividade', 'Outra atividade', 'Ex.: Minicurso de R'))),
+    el('label', {}, rotuloNome, nome),
     el('label', {}, 'Quantas pessoas, mais ou menos?', el('input', { name: 'usuarios', type: 'number', inputmode: 'numeric', min: '1', max: '200', required: true })),
     el('fieldset', {}, el('legend', {}, 'Quando?'),
       el('label', { class: 'linha' }, umaVez, itens.length > 1 ? 'Só nestes dias' : 'Só neste dia'),
-      el('label', { class: 'linha' }, repetir, 'Toda semana')),
+      el('label', { class: 'linha' }, repetir, 'Toda semana, no mesmo dia e horário')),
     campoAte,
     el('label', {}, el('span', {}, 'Precisa de algum programa? ', el('small', {}, '(opcional)')), el('input', { name: 'software', maxlength: '300', placeholder: 'Ex.: R, Python' })));
     // Mudou a data final, os conflitos precisam ser conferidos de novo.
@@ -332,21 +400,17 @@
     abrir('Reserva confirmada', el('div', { class: 'texto' },
       el('ul', { class: 'itens' }, ...r.criadas.map((c) => el('li', {}, descrever(c)))),
       r.pulados.length > 0 && el('p', { class: 'nota' }, 'Datas não reservadas: ' + r.pulados.map((p) => `${curta(p.data)} (${p.motivo})`).join(', ') + '.'),
-      el('p', {}, 'Enviamos a confirmação para o seu e-mail.'),
+      el('p', {}, 'A confirmação também vai para o seu e-mail.'),
       el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'forte', onclick: fechar }, 'Fechar'))));
   }
 
-  async function janelaMinhas() {
-    try {
-      const { reservas } = await api('minhas');
-      abrir('Minhas reservas', reservas.length
+  function janelaMinhas() {
+    const reservas = estado.minhas;
+    abrir('Minhas reservas', reservas.length
         ? el('ul', { class: 'itens' }, ...reservas.map((r) => el('li', {},
           el('span', {}, r.disciplina, el('small', {}, descrever(r))),
           el('button', { type: 'button', class: 'perigo', onclick: () => janelaCancelar(r, r.disciplina, janelaMinhas) }, 'Cancelar'))))
         : el('p', {}, 'Você não tem reservas futuras. Para fazer uma, toque nos horários livres da agenda.'));
-    } catch (x) {
-      if (x.entrar) janelaEntrar(janelaMinhas); else avisar(x.message);
-    }
   }
 
   const janelaReserva = (data, o) => janelaCancelar({ id: o.id, data, periodos: o.periodos }, `${o.titulo}, ${o.professor}`, fechar);
@@ -357,8 +421,7 @@
       const botoes = e.currentTarget.parentElement.querySelectorAll('button');
       botoes.forEach((b) => { b.disabled = true; });
       try {
-        await api('cancelar', { id: r.id, serie });
-        await carregar(estado.semana);
+        receber(await api('cancelar', { id: r.id, serie }));
         depois();
       } catch (x) {
         erro.textContent = x.message;
@@ -378,20 +441,30 @@
   $('fechar').addEventListener('click', fechar);
   $('limpar').addEventListener('click', limparEscolha);
   $('continuar').addEventListener('click', janelaReservar);
-  $('anterior').addEventListener('click', () => estado.semana && carregar(somar(estado.semana, -7)));
-  $('proxima').addEventListener('click', () => estado.semana && carregar(somar(estado.semana, 7)));
+  $('anterior').addEventListener('click', () => estado.agenda && irPara(somar(estado.semana, -7)));
+  $('proxima').addEventListener('click', () => estado.agenda && irPara(somar(estado.semana, 7)));
   $('ir-data').addEventListener('change', (e) => {
-    if (!e.target.value) return;
+    if (!e.target.value || !estado.agenda) return;
     estado.visivel = Math.min((diaDaSemana(e.target.value) + 6) % 7, 5);
-    carregar(segundaDe(e.target.value));
+    irPara(segundaDe(e.target.value));
   });
+  document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => escolherModo(b.dataset.modo)));
+  escolherModo('datas');
 
   if (window.LAB_DEMO || window.LAB_CONFIG.api) {
     desenharConta();
-    carregar(segundaDe(hoje()));
+    try {
+      const guardada = JSON.parse(localStorage.getItem('labcde-agenda'));
+      if (guardada && !window.LAB_DEMO) usarAgenda(guardada);
+    } catch { localStorage.removeItem('labcde-agenda'); }
+    atualizar();
+    // Quem volta à página depois de um tempo vê a agenda atual.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !$('janela').open && Date.now() - estado.atualizada > 60000) atualizar();
+    });
   } else {
     avisar('As reservas online ainda não foram ativadas. Enquanto isso, fale com a coordenação do laboratório.');
-    document.querySelectorAll('.barra, .legenda').forEach((e) => { e.hidden = true; });
+    document.querySelectorAll('.barra, .legenda, .modos, .pergunta, #explicacao').forEach((e) => { e.hidden = true; });
     $('grade').hidden = true;
   }
 })();

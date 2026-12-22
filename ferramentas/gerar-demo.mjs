@@ -16,8 +16,8 @@ window.LAB_DEMO = async (p) => {
   return r;
 };`;
 const html = ler('index.html')
-  .replace('<link rel="stylesheet" href="css/estilo.css">', () => `<style>${ler('css/estilo.css')}</style>`)
+  .replace(/<link rel="stylesheet" href="css\/estilo.css[^>]*>/, () => `<style>${ler('css/estilo.css')}</style>`)
   .replace('<body>', () => '<body>\n<p style="margin:0;padding:.6rem 1rem;background:#f2b43c" role="status">Demonstração: nada é gravado nem enviado. Entre com professor@exemplo.br ou, como coordenação, com coordenacao@exemplo.br.<strong id="demo-codigo"></strong></p>')
-  .replace('<script src="js/config.js"></script>', () => `<script>${seguro(ler('testes/google-falso.js'))}</script><script>${seguro(demo)}</script>`)
-  .replace('<script src="js/app.js"></script>', () => `<script>${seguro(ler('js/app.js'))}</script>`);
+  .replace(/<script src="js\/config.js[^>]*><\/script>/, () => `<script>${seguro(ler('testes/google-falso.js'))}</script><script>${seguro(demo)}</script>`)
+  .replace(/<script src="js\/app.js[^>]*><\/script>/, () => `<script>${seguro(ler('js/app.js'))}</script>`);
 writeFileSync(process.argv[2], html);

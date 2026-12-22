@@ -49,7 +49,7 @@ const ABAS = {
   Professores: { colunas: ['email', 'nome', 'papel', 'ativo'], inicial: [] },
   Reservas: {
     colunas: ['id', 'grupo', 'data', 'periodos', 'disciplina', 'professor', 'email',
-      'usuarios', 'software', 'status', 'criada_em', 'cancelada_em', 'cancelada_por'],
+      'usuarios', 'software', 'status', 'criada_em', 'cancelada_em', 'cancelada_por', 'tipo'],
     inicial: [],
   },
   Grade: {
@@ -149,34 +149,59 @@ function falha_(mensagem, extra) {
 
 /* ---------- Agenda ---------- */
 
-/** Pública. Nunca devolve e-mails. */
-function agenda_(p) {
-  if (!dataValida_(p.inicio)) falha_('Data inválida.');
-  const pessoa = p.token ? pessoaDoToken_(p.token) : null;
+/**
+ * Agenda pública de hoje ao fim do último semestre cadastrado. Nunca devolve e-mails.
+ * O site recebe tudo de uma vez e troca de semana sem consultar o servidor de novo.
+ */
+function agenda_() {
+  const cache = CacheService.getScriptCache();
+  const hoje = agora_().slice(0, 10);
+  const versao = cache.get('versao') || novaVersao_();
+  const chave = 'agenda:' + hoje + ':' + versao;
+  const guardada = cache.get(chave);
+  if (guardada) return JSON.parse(descompactar_(guardada));
+
   const base = carregar_();
+  const inicio = somarDias_(hoje, -((diaSemana_(hoje) + 6) % 7));
+  const fim = base.semestres.reduce(function (m, s) { return s.fim > m ? s.fim : m; }, hoje);
   const dias = [];
-  for (let i = 0; i < 6; i++) {
-    const data = somarDias_(p.inicio, i);
+  for (let data = inicio; data <= fim; data = somarDias_(data, 1)) {
+    if (diaSemana_(data) === 0) continue;
     const dia = descreverDia_(base, data);
+    if (!dia.semestre) continue;
     dias.push({
-      data: data,
-      semestre: dia.semestre ? dia.semestre.semestre : null,
-      reposicao: dia.reposicao,
+      data: data, semestre: dia.semestre.semestre, reposicao: dia.reposicao,
       ocupacoes: dia.ocupacoes.map(function (o) {
-        const minha = Boolean(pessoa && o.email === pessoa.email);
-        return {
-          tipo: o.tipo, id: o.id, periodos: o.periodos, titulo: o.titulo, professor: o.professor,
-          minha: minha,
-          podeCancelar: o.tipo === 'reserva' && Boolean(pessoa) && (minha || pessoa.coordenador),
-        };
+        return { tipo: o.tipo, id: o.id, periodos: o.periodos, titulo: o.titulo, professor: o.professor };
       }),
     });
   }
-  return {
-    periodos: PERIODOS, semestres: base.semestres, dias: dias, agora: agora_(),
+  const resposta = {
+    periodos: PERIODOS, semestres: base.semestres, dias: dias,
     antecedencia: { dias: ANTECEDENCIA_DIAS_UTEIS, exigir: EXIGIR_ANTECEDENCIA },
-    pessoa: publica_(pessoa),
   };
+  const pacote = compactar_(JSON.stringify(resposta));
+  // O cache aceita até 100 KB por item. Dez minutos bastam para refletir edições feitas por fora do Sheets.
+  if (pacote.length < 100000) cache.put(chave, pacote, 600);
+  return resposta;
+}
+
+/** Descarta a agenda guardada. Quem ainda monta a versão antiga grava na chave antiga. */
+function novaVersao_() {
+  const versao = Utilities.getUuid();
+  CacheService.getScriptCache().put('versao', versao, 21600);
+  return versao;
+}
+
+/** Gatilho simples do Sheets: uma edição na planilha aparece no site na consulta seguinte. */
+function onEdit() { novaVersao_(); }
+
+function compactar_(texto) {
+  return Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(texto)).getBytes());
+}
+
+function descompactar_(pacote) {
+  return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(pacote), 'application/x-gzip')).getDataAsString();
 }
 
 function descreverDia_(base, data) {
@@ -279,7 +304,7 @@ function entrar_(p) {
   } else {
     CacheService.getScriptCache().put(chave, email, 21600);
   }
-  return { token: token, pessoa: publica_(pessoa) };
+  return Object.assign({ token: token }, dadosDaPessoa_(pessoa));
 }
 
 /** Apaga acessos vencidos para não encher o armazenamento do script. */
@@ -335,7 +360,8 @@ function reservar_(p) {
   const disciplina = limpar_(p.disciplina, 120);
   const software = limpar_(p.software, 300);
   const usuarios = Number(p.usuarios);
-  if (!disciplina) falha_('Informe a disciplina ou atividade.');
+  const tipo = p.tipo === 'atividade' ? 'atividade' : 'disciplina';
+  if (!/\p{L}.*\p{L}/u.test(disciplina)) falha_('Informe o nome da ' + tipo + '.');
   if (!Number.isInteger(usuarios) || usuarios < 1 || usuarios > 200) falha_('Informe o número estimado de usuários.');
   const itens = validarItens_(p.itens);
   if (p.repetirAte && !dataValida_(p.repetirAte)) falha_('Data final da repetição inválida.');
@@ -372,34 +398,40 @@ function reservar_(p) {
     const grupo = Utilities.getUuid();
     const linhas = livres.map(function (l) {
       return [Utilities.getUuid(), grupo, l.data, l.periodos.join(','), disciplina, pessoa.nome,
-        pessoa.email, String(usuarios), software, 'ativa', agora, '', ''];
+        pessoa.email, String(usuarios), software, 'ativa', agora, '', '', tipo];
     });
     const aba = aba_('Reservas');
     if (aba.getLastRow() + linhas.length > aba.getMaxRows()) aba.insertRowsAfter(aba.getMaxRows(), linhas.length);
     aba.getRange(aba.getLastRow() + 1, 1, linhas.length, linhas[0].length).setNumberFormat('@').setValues(linhas);
     SpreadsheetApp.flush();
+    novaVersao_();
     return { criadas: livres, pulados: pulados.concat(conflitos) };
   });
 
   const lista = resultado.criadas.map(function (r) { return '  ' + descreverHorario_(r); }).join('\n');
-  avisar_(pessoa.email, 'Reserva confirmada: ' + disciplina,
-    'Olá, ' + pessoa.nome + '.\n\nO laboratório está reservado para ' + disciplina + ':\n\n' + lista +
-    '\n\nPara cancelar, abra "Minhas reservas" no site.');
-  avisarCoordenacao_(pessoa, 'Nova reserva: ' + disciplina,
-    pessoa.nome + ' reservou o laboratório para ' + disciplina + ' (' + usuarios + ' usuários).\n\n' + lista +
-    (software ? '\n\nSoftware: ' + software : ''));
+  // Um só envio, com cópia para a coordenação, responde mais rápido que dois.
+  avisar_(pessoa.email, 'Reserva confirmada: ' + disciplina + ' (' + pessoa.nome + ')',
+    'O laboratório está reservado.\n\nProfessor(a): ' + pessoa.nome +
+    '\n' + (tipo === 'atividade' ? 'Atividade: ' : 'Disciplina: ') + disciplina +
+    '\nPessoas: ' + usuarios + (software ? '\nPrograma: ' + software : '') +
+    '\n\n' + lista + '\n\nPara cancelar, abra "Minhas reservas" no site.', coordenacao_(pessoa));
   return {
     criadas: resultado.criadas.map(function (r) { return { data: r.data, periodos: r.periodos }; }),
     pulados: resultado.pulados,
+    agenda: agenda_(),
+    minhas: dadosDaPessoa_(pessoa),
   };
 }
 
 function minhas_(p) {
-  const pessoa = exigirPessoa_(p);
+  return dadosDaPessoa_(exigirPessoa_(p));
+}
+
+function dadosDaPessoa_(pessoa) {
   const hoje = agora_().slice(0, 10);
   return {
     pessoa: publica_(pessoa),
-    reservas: carregar_().reservas
+    reservas: lerReservas_()
       .filter(function (r) { return r.email === pessoa.email && r.status === 'ativa' && r.data >= hoje; })
       .sort(function (a, b) { return (a.data + a.periodos[0]).localeCompare(b.data + b.periodos[0]); })
       .map(function (r) {
@@ -428,22 +460,19 @@ function cancelar_(p) {
       aba.getRange(r.linha, col + 2, 1, 2).setValues([[agora, pessoa.email]]);
     });
     SpreadsheetApp.flush();
+    novaVersao_();
     return lista;
   });
   const dono = canceladas[0];
   const texto = canceladas.map(function (r) { return '  ' + descreverHorario_(r); }).join('\n');
-  avisar_(dono.email, 'Reserva cancelada: ' + dono.disciplina,
-    'Olá, ' + dono.professor + '.\n\n' + (dono.email === pessoa.email ? 'Você cancelou' : 'A coordenação cancelou') +
-    ' estes horários de ' + dono.disciplina + ':\n\n' + texto);
-  if (dono.email === pessoa.email) {
-    avisarCoordenacao_(pessoa, 'Reserva cancelada: ' + dono.disciplina,
-      pessoa.nome + ' cancelou:\n\n' + texto);
-  }
-  return { canceladas: canceladas.length };
+  avisar_(dono.email, 'Reserva cancelada: ' + dono.disciplina + ' (' + dono.professor + ')',
+    (dono.email === pessoa.email ? dono.professor + ' cancelou' : 'A coordenação cancelou') +
+    ' estes horários de ' + dono.disciplina + ':\n\n' + texto, coordenacao_(pessoa));
+  return { canceladas: canceladas.length, agenda: agenda_(), minhas: dadosDaPessoa_(pessoa) };
 }
 
 function validarItens_(itens) {
-  if (!Array.isArray(itens) || !itens.length || itens.length > 12) falha_('Escolha ao menos um horário.');
+  if (!Array.isArray(itens) || !itens.length || itens.length > 120) falha_('Escolha ao menos um horário.');
   const porData = {};
   itens.forEach(function (i) {
     if (!i || !dataValida_(i.data) || !Array.isArray(i.periodos) || !i.periodos.length) falha_('Horário inválido.');
@@ -516,14 +545,18 @@ function carregar_() {
         periodos: periodos.length ? periodos : PERIODOS.map(function (x) { return x.id; }),
       };
     }),
-    reservas: ler_('Reservas').map(function (l) {
-      return {
-        linha: l.linha, id: texto_(l.id), grupo: texto_(l.grupo), data: iso_(l.data), periodos: lista_(l.periodos),
-        disciplina: texto_(l.disciplina), professor: texto_(l.professor), email: normalizarEmail_(l.email),
-        status: texto_(l.status),
-      };
-    }),
+    reservas: lerReservas_(),
   };
+}
+
+function lerReservas_() {
+  return ler_('Reservas').map(function (l) {
+    return {
+      linha: l.linha, id: texto_(l.id), grupo: texto_(l.grupo), data: iso_(l.data), periodos: lista_(l.periodos),
+      disciplina: texto_(l.disciplina), professor: texto_(l.professor), email: normalizarEmail_(l.email),
+      status: texto_(l.status),
+    };
+  });
 }
 
 /* ---------- Utilidades ---------- */
@@ -535,23 +568,25 @@ function comTrava_(fn) {
 }
 
 /** Um aviso que falha não desfaz a reserva, que já está gravada. */
-function avisar_(para, assunto, corpo) {
+function avisar_(para, assunto, corpo, copia) {
   try {
     if (MailApp.getRemainingDailyQuota() <= EMAILS_PARA_CODIGOS) return;
-    MailApp.sendEmail({ to: para, name: NOME_LAB, subject: assunto, body: corpo });
+    const mensagem = { to: para, name: NOME_LAB, subject: assunto, body: corpo };
+    if (copia.length) mensagem.bcc = copia.join(',');
+    MailApp.sendEmail(mensagem);
   } catch (erro) { console.error(erro); }
 }
 
-/** Avisa cada pessoa da coordenação uma vez, mesmo que tenha dois e-mails cadastrados. */
-function avisarCoordenacao_(autor, assunto, corpo) {
-  const avisados = [autor.nome];
-  ler_('Professores').forEach(function (l) {
+/** E-mails da coordenação, um por pessoa, sem quem fez a ação. */
+function coordenacao_(autor) {
+  const nomes = [autor.nome];
+  return ler_('Professores').filter(function (l) {
     const nome = texto_(l.nome);
-    if (texto_(l.papel).toLowerCase() !== 'coordenador' || texto_(l.ativo).toLowerCase() !== 'sim') return;
-    if (avisados.indexOf(nome) >= 0) return;
-    avisados.push(nome);
-    avisar_(normalizarEmail_(l.email), assunto, corpo);
-  });
+    if (texto_(l.papel).toLowerCase() !== 'coordenador' || texto_(l.ativo).toLowerCase() !== 'sim') return false;
+    if (nomes.indexOf(nome) >= 0) return false;
+    nomes.push(nome);
+    return true;
+  }).map(function (l) { return normalizarEmail_(l.email); });
 }
 
 function periodo_(id) { return PERIODOS.filter(function (x) { return x.id === id; })[0]; }

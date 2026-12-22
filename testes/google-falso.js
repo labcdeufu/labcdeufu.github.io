@@ -74,7 +74,8 @@
         Utilities: {
           getUuid: () => raiz.crypto.randomUUID(),
           DigestAlgorithm: { SHA_256: 'sha256' },
-          computeDigest: (_, s) => resumo(s), base64Encode: String,
+          computeDigest: (_, s) => resumo(s), base64Encode: String, base64Decode: String,
+          newBlob: (t) => ({ getBytes: () => t, getDataAsString: () => t }), gzip: (b) => b, ungzip: (b) => b,
           formatDate(d, fuso, formato) {
             const s = new Date(d.getTime()).toLocaleString('sv-SE', { timeZone: fuso });
             return formato === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16);
@@ -89,10 +90,11 @@
   /** Carrega o Code.gs com os serviços falsos e devolve uma função api(pedido). */
   raiz.carregarBackend = function (codigo, falso) {
     const nomes = Object.keys(falso.globais);
-    const fabrica = new Function(...nomes, codigo + '\nreturn { configurar, doPost };');
+    const fabrica = new Function(...nomes, codigo + '\nreturn { configurar, doPost, onEdit };');
     const b = fabrica(...nomes.map((n) => falso.globais[n]));
     b.configurar();
     b.configurar(); // repetir não pode duplicar nada
+    raiz.simularEdicao = b.onEdit;
     return (pedido) => JSON.parse(b.doPost({ postData: { contents: JSON.stringify(pedido) } }).getContent());
   };
 })(globalThis);

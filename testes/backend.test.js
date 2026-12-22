@@ -172,9 +172,35 @@ test('coordenação com dois e-mails recebe um aviso só, e cota baixa fica para
   const t = s.entrar('ana@ufu.br');
   s.falso.emails.length = 0;
   s.reservar(t, [{ data: '2027-03-03', periodos: ['M1'] }]);
-  assert.deepEqual(s.falso.emails.map((m) => m.to), ['ana@ufu.br', 'coordenacao@exemplo.br']);
+  assert.deepEqual(s.falso.emails.map((m) => [m.to, m.bcc]), [['ana@ufu.br', 'coordenacao@exemplo.br']]);
   s.definirCota(40);
   assert.equal(s.reservar(t, [{ data: '2027-03-03', periodos: ['M2'] }]).ok, true);
-  assert.equal(s.falso.emails.length, 2);
+  assert.equal(s.falso.emails.length, 1);
   assert.equal(s.api({ acao: 'pedirCodigo', email: 'bia@ufu.br' }).ok, true);
+});
+
+test('a agenda guardada nunca fica atrás de uma reserva, cancelamento ou edição', () => {
+  const s = montar();
+  const t = s.entrar('ana@ufu.br');
+  const ver = () => dia(s.api({ acao: 'agenda' }), '2027-03-03').ocupacoes.length;
+  assert.equal(ver(), 0);
+  const r = s.reservar(t, [{ data: '2027-03-03', periodos: ['M1'] }]);
+  assert.equal(dia(r.agenda, '2027-03-03').ocupacoes.length, 1);
+  assert.equal(r.minhas.reservas.length, 1);
+  assert.equal(ver(), 1);
+  const c = s.api({ acao: 'cancelar', token: t, id: r.minhas.reservas[0].id });
+  assert.deepEqual([c.minhas.reservas.length, ver()], [0, 0]);
+  s.inserir('Bloqueios', ['2027-03-03', '', '', 'Manutenção']);
+  assert.equal(ver(), 0, 'ainda guardada');
+  simularEdicao();
+  assert.equal(ver(), 1);
+});
+
+test('exige o nome da disciplina ou da atividade e guarda o tipo', () => {
+  const s = montar();
+  const t = s.entrar('ana@ufu.br');
+  const itens = [{ data: '2027-03-03', periodos: ['M1'] }];
+  assert.match(s.reservar(t, itens, { tipo: 'atividade', disciplina: ' 12 ' }).erro, /nome da atividade/);
+  assert.equal(s.reservar(t, itens, { tipo: 'atividade', disciplina: 'Minicurso de R' }).ok, true);
+  assert.equal(s.aba('Reservas').getDataRange().getValues()[1][13], 'atividade');
 });
