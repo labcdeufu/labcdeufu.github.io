@@ -2,7 +2,7 @@
 
 Site e sistema de reservas do Laboratório de Ciência de Dados e Estatística (IME/UFU).
 
-- O site é estático e fica no GitHub Pages.
+- O site é estático e fica no GitHub Pages: https://labcdeufu.github.io/
 - As reservas ficam em uma planilha Google, atendida por um Google Apps Script (`backend/Code.gs`).
 - Só entra quem estiver na aba `Professores`. O acesso é por código enviado por e-mail, sem senha.
 
