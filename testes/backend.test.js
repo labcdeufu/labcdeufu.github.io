@@ -9,7 +9,8 @@ const codigo = fs.readFileSync(path.join(__dirname, '../backend/Code.gs'), 'utf8
 function montar(fonte = codigo) {
   let relogio = new Date('2027-03-01T10:00:00-03:00');
   let semEmail = false;
-  const falso = criarGoogleFalso({ agora: () => relogio, falharEmail: () => semEmail, console: { error() {} } });
+  let cota = 100;
+  const falso = criarGoogleFalso({ agora: () => relogio, falharEmail: () => semEmail, cota: () => cota, console: { error() {} } });
   const api = carregarBackend(fonte, falso);
   const aba = (n) => falso.planilha.getSheetByName(n);
   const inserir = (n, l) => aba(n).getRange(aba(n).getLastRow() + 1, 1, 1, l.length).setValues([l]);
@@ -24,7 +25,7 @@ function montar(fonte = codigo) {
     return r.token;
   };
   const reservar = (token, itens, mais) => api({ acao: 'reservar', token, itens, disciplina: 'Amostragem', usuarios: 20, ...mais });
-  return { api, falso, aba, inserir, entrar, reservar, codigoDe, em: (s) => { relogio = new Date(s); }, cortarEmail: (v) => { semEmail = v; } };
+  return { api, falso, aba, inserir, entrar, reservar, codigoDe, em: (s) => { relogio = new Date(s); }, cortarEmail: (v) => { semEmail = v; }, definirCota: (v) => { cota = v; } };
 }
 const dia = (r, data) => r.dias.find((d) => d.data === data);
 
@@ -163,4 +164,17 @@ test('antecedência mínima, quando exigida', () => {
   const t = s.entrar('ana@ufu.br');
   assert.equal(s.reservar(t, [{ data: '2027-03-03', periodos: ['M1'] }]).ok, false);
   assert.equal(s.reservar(t, [{ data: '2027-03-04', periodos: ['M1'] }]).ok, true);
+});
+
+test('coordenação com dois e-mails recebe um aviso só, e cota baixa fica para os códigos', () => {
+  const s = montar();
+  s.inserir('Professores', ['outro@exemplo.br', 'Coordenação do laboratório', 'coordenador', 'sim']);
+  const t = s.entrar('ana@ufu.br');
+  s.falso.emails.length = 0;
+  s.reservar(t, [{ data: '2027-03-03', periodos: ['M1'] }]);
+  assert.deepEqual(s.falso.emails.map((m) => m.to), ['ana@ufu.br', 'coordenacao@exemplo.br']);
+  s.definirCota(40);
+  assert.equal(s.reservar(t, [{ data: '2027-03-03', periodos: ['M2'] }]).ok, true);
+  assert.equal(s.falso.emails.length, 2);
+  assert.equal(s.api({ acao: 'pedirCodigo', email: 'bia@ufu.br' }).ok, true);
 });

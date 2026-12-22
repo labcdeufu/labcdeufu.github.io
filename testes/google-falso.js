@@ -65,7 +65,7 @@
             releaseLock() { travado = false; },
           }),
         },
-        MailApp: { sendEmail(m) { if (opcoes.falharEmail && opcoes.falharEmail()) throw new Error('cota'); emails.push(m); } },
+        MailApp: { getRemainingDailyQuota: () => (opcoes.cota ? opcoes.cota() : 100), sendEmail(m) { if (opcoes.falharEmail && opcoes.falharEmail()) throw new Error('cota'); emails.push(m); } },
         Session: { getEffectiveUser: () => ({ getEmail: () => 'coordenacao@exemplo.br' }) },
         ContentService: {
           MimeType: { JSON: 'json' },

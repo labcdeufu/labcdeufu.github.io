@@ -36,6 +36,9 @@ const PERIODOS = [
   { id: 'N5', turno: 'Noite', inicio: '21:40', fim: '22:30' },
 ];
 
+/** E-mails do dia guardados para os códigos de acesso. Abaixo disso, os avisos não são enviados. */
+const EMAILS_PARA_CODIGOS = 40;
+
 /** Quanto dura o acesso em um aparelho que a pessoa marcou como seu. */
 const DIAS_CONECTADO = 120;
 
@@ -382,7 +385,7 @@ function reservar_(p) {
   avisar_(pessoa.email, 'Reserva confirmada: ' + disciplina,
     'Olá, ' + pessoa.nome + '.\n\nO laboratório está reservado para ' + disciplina + ':\n\n' + lista +
     '\n\nPara cancelar, abra "Minhas reservas" no site.');
-  avisarCoordenacao_(pessoa.email, 'Nova reserva: ' + disciplina,
+  avisarCoordenacao_(pessoa, 'Nova reserva: ' + disciplina,
     pessoa.nome + ' reservou o laboratório para ' + disciplina + ' (' + usuarios + ' usuários).\n\n' + lista +
     (software ? '\n\nSoftware: ' + software : ''));
   return {
@@ -433,7 +436,7 @@ function cancelar_(p) {
     'Olá, ' + dono.professor + '.\n\n' + (dono.email === pessoa.email ? 'Você cancelou' : 'A coordenação cancelou') +
     ' estes horários de ' + dono.disciplina + ':\n\n' + texto);
   if (dono.email === pessoa.email) {
-    avisarCoordenacao_(pessoa.email, 'Reserva cancelada: ' + dono.disciplina,
+    avisarCoordenacao_(pessoa, 'Reserva cancelada: ' + dono.disciplina,
       pessoa.nome + ' cancelou:\n\n' + texto);
   }
   return { canceladas: canceladas.length };
@@ -534,14 +537,20 @@ function comTrava_(fn) {
 /** Um aviso que falha não desfaz a reserva, que já está gravada. */
 function avisar_(para, assunto, corpo) {
   try {
+    if (MailApp.getRemainingDailyQuota() <= EMAILS_PARA_CODIGOS) return;
     MailApp.sendEmail({ to: para, name: NOME_LAB, subject: assunto, body: corpo });
   } catch (erro) { console.error(erro); }
 }
 
-function avisarCoordenacao_(exceto, assunto, corpo) {
+/** Avisa cada pessoa da coordenação uma vez, mesmo que tenha dois e-mails cadastrados. */
+function avisarCoordenacao_(autor, assunto, corpo) {
+  const avisados = [autor.nome];
   ler_('Professores').forEach(function (l) {
-    const pessoa = buscarPessoa_(normalizarEmail_(l.email));
-    if (pessoa && pessoa.coordenador && pessoa.email !== exceto) avisar_(pessoa.email, assunto, corpo);
+    const nome = texto_(l.nome);
+    if (texto_(l.papel).toLowerCase() !== 'coordenador' || texto_(l.ativo).toLowerCase() !== 'sim') return;
+    if (avisados.indexOf(nome) >= 0) return;
+    avisados.push(nome);
+    avisar_(normalizarEmail_(l.email), assunto, corpo);
   });
 }
 

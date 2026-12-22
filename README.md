@@ -36,7 +36,7 @@ O calendário inicial segue a Resolução CONGRAD nº 158/2025 (campus Uberlând
 
 ## Limites
 
-- Uma conta Google comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Acima disso os códigos de acesso param de chegar até o dia seguinte.
+- Uma conta Google comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Os últimos 40 do dia ficam reservados para os códigos de acesso: as confirmações param antes, e as reservas continuam valendo.
 - A antecedência de três dias úteis gera um aviso, sem impedir a reserva. Para exigir, mude `EXIGIR_ANTECEDENCIA` no `Code.gs`.
 
 ## Desenvolvimento
