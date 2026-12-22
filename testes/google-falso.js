@@ -1,0 +1,92 @@
+/* Imitação mínima dos serviços do Google usados por backend/Code.gs.
+   Serve aos testes e à demonstração. Nada é enviado nem gravado fora da memória. */
+(function (raiz) {
+  raiz.criarGoogleFalso = function (opcoes) {
+    const agora = opcoes.agora || (() => new Date());
+    const emails = [];
+    const cache = new Map();
+    const props = new Map();
+    const abas = new Map();
+    let travado = false;
+
+    function criarAba() {
+      let dados = [];
+      const faixa = (l, c, nl = 1, nc = 1) => ({
+        setNumberFormat() { return this; },
+        setValue(v) { return this.setValues([[v]]); },
+        setValues(v) {
+          if (v.length !== nl || v.some((x) => x.length !== nc)) throw new Error('Tamanho da faixa incorreto');
+          v.forEach((linha, i) => linha.forEach((x, j) => {
+            while (dados.length < l + i) dados.push([]);
+            dados[l - 1 + i][c - 1 + j] = x;
+          }));
+          return this;
+        },
+      });
+      return {
+        getRange: faixa, setFrozenRows() {}, getMaxRows: () => 1000, insertRowsAfter() {},
+        getLastRow: () => dados.length,
+        getDataRange: () => ({ getValues: () => dados.map((l) => Array.from(l, (x) => (x === undefined ? '' : x))) }),
+      };
+    }
+    const planilha = {
+      getId: () => 'planilha', getUrl: () => 'planilha-em-memoria', setSpreadsheetTimeZone() {},
+      getSheetByName: (n) => abas.get(n) || null,
+      insertSheet(n) { abas.set(n, criarAba()); return abas.get(n); },
+    };
+    class DataFalsa extends Date {
+      constructor(...a) { if (a.length) super(...a); else super(agora().getTime()); }
+    }
+    // Resumo simples: suficiente para a imitação, não para produção.
+    const resumo = (s) => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h + ':' + s.length; };
+
+    return {
+      emails, planilha,
+      globais: {
+        Date: DataFalsa,
+        SpreadsheetApp: { create: () => planilha, openById: () => planilha, flush() {} },
+        PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) || null, setProperty: (k, v) => props.set(k, v) }) },
+        CacheService: {
+          getScriptCache: () => ({
+            get(k) { const x = cache.get(k); return x && x.ate > agora().getTime() ? x.v : null; },
+            put(k, v, s) { cache.set(k, { v, ate: agora().getTime() + s * 1000 }); },
+            remove: (k) => cache.delete(k),
+          }),
+        },
+        LockService: {
+          getScriptLock: () => ({
+            tryLock() { if (travado) return false; travado = true; return true; },
+            releaseLock() { travado = false; },
+          }),
+        },
+        MailApp: { sendEmail(m) { if (opcoes.falharEmail && opcoes.falharEmail()) throw new Error('cota'); emails.push(m); } },
+        Session: { getEffectiveUser: () => ({ getEmail: () => 'coordenacao@exemplo.br' }) },
+        ContentService: {
+          MimeType: { JSON: 'json' },
+          createTextOutput: (t) => ({ setMimeType() { return this; }, getContent: () => t }),
+        },
+        Utilities: {
+          getUuid: () => raiz.crypto.randomUUID(),
+          DigestAlgorithm: { SHA_256: 'sha256' },
+          computeDigest: (_, s) => resumo(s), base64Encode: String,
+          formatDate(d, fuso, formato) {
+            const s = new Date(d.getTime()).toLocaleString('sv-SE', { timeZone: fuso });
+            return formato === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16);
+          },
+        },
+        Logger: { log() {} },
+        console: opcoes.console || raiz.console,
+      },
+    };
+  };
+
+  /** Carrega o Code.gs com os serviços falsos e devolve uma função api(pedido). */
+  raiz.carregarBackend = function (codigo, falso) {
+    const nomes = Object.keys(falso.globais);
+    const fabrica = new Function(...nomes, codigo + '\nreturn { configurar, doPost };');
+    const b = fabrica(...nomes.map((n) => falso.globais[n]));
+    b.configurar();
+    b.configurar(); // repetir não pode duplicar nada
+    return (pedido) => JSON.parse(b.doPost({ postData: { contents: JSON.stringify(pedido) } }).getContent());
+  };
+})(globalThis);

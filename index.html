@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LabCDE: reservas do laboratório | IME UFU</title>
+  <meta name="description" content="Agenda e reservas do Laboratório de Ciência de Dados e Estatística do Instituto de Matemática e Estatística da UFU.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23143a52'/%3E%3Cpath d='M3 12V9h2v3zm4 0V6h2v6zm4 0V3h2v9z' fill='%23f2b43c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <a class="pular" href="#agenda">Ir para a agenda</a>
+  <header class="topo">
+    <div class="largura topo-linha">
+      <a class="marca" href="#agenda"><strong>LabCDE</strong> <span>IME UFU</span></a>
+      <nav aria-label="Principal">
+        <a href="#agenda">Agenda</a>
+        <a href="#laboratorio">O laboratório</a>
+        <a href="#normas">Normas</a>
+      </nav>
+      <div class="conta" id="conta"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="largura abertura" id="agenda">
+      <h1>Laboratório de Ciência de Dados e Estatística</h1>
+      <p>Professores do IME reservam aqui, por horário de aula. Clique nos horários livres e confirme: a reserva entra na agenda na hora.</p>
+    </section>
+
+    <section class="largura" aria-label="Agenda da semana">
+      <div class="barra">
+        <div class="navega">
+          <button type="button" id="anterior" aria-label="Semana anterior">←</button>
+          <button type="button" id="proxima" aria-label="Próxima semana">→</button>
+          <h2 id="titulo-semana" aria-live="polite">Agenda da semana</h2>
+        </div>
+        <label class="ir">Ir para <input type="date" id="ir-data"></label>
+      </div>
+      <ul class="legenda" aria-label="Legenda">
+        <li class="l-livre">Livre</li><li class="l-aula">Aula do semestre</li>
+        <li class="l-reserva">Reserva</li><li class="l-minha">Sua reserva</li><li class="l-bloqueio">Fechado</li>
+      </ul>
+      <div class="abas-dias" id="abas-dias" role="group" aria-label="Dia da semana"></div>
+      <div id="aviso-agenda" class="aviso" role="status" hidden></div>
+      <div id="grade" class="grade-caixa"></div>
+    </section>
+
+    <section class="faixa" id="laboratorio">
+      <div class="largura duas">
+        <div>
+          <h2>O laboratório</h2>
+          <p>Espaço do Instituto de Matemática e Estatística da UFU para aulas práticas, estudo, pesquisa e extensão. Atende em primeiro lugar o curso de Ciência de Dados e Estatística.</p>
+          <p>As disciplinas que usam o laboratório toda semana já entram na agenda no início do semestre. Para os demais horários, use a reserva online.</p>
+        </div>
+        <dl>
+          <dt>Coordenação</dt><dd>Matheus Guerrero</dd>
+          <dt>Técnico responsável</dt><dd>Franklin Rodrigo Rodrigues<br>Sala 1J 117, telefone (34) 3239-4474</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="largura normas" id="normas">
+      <h2>Normas de uso</h2>
+      <ul>
+        <li>Reserve com pelo menos três dias úteis de antecedência, para dar tempo de preparar as máquinas.</li>
+        <li>Precisa de um programa específico? Informe na reserva.</li>
+        <li>O professor que dá aula no laboratório responde pela abertura, pelo fechamento e pela devolução da chave.</li>
+        <li>Se não for usar o horário, cancele. Ele volta a ficar livre na mesma hora.</li>
+      </ul>
+      <p class="fonte">Base: Resolução nº 03/2016 do Conselho da Faculdade de Matemática.</p>
+    </section>
+  </main>
+
+  <footer class="rodape"><div class="largura">Instituto de Matemática e Estatística, Universidade Federal de Uberlândia</div></footer>
+
+  <div class="selecao" id="selecao" hidden>
+    <div class="largura selecao-linha">
+      <p id="selecao-texto" aria-live="polite"></p>
+      <button type="button" class="leve" id="limpar">Limpar</button>
+      <button type="button" class="forte" id="continuar">Reservar</button>
+    </div>
+  </div>
+
+  <dialog id="janela" aria-labelledby="janela-titulo">
+    <div class="janela-topo">
+      <h2 id="janela-titulo"></h2>
+      <button type="button" class="fechar" id="fechar" aria-label="Fechar">×</button>
+    </div>
+    <div id="janela-corpo"></div>
+  </dialog>
+
+  <noscript><p class="aviso">A agenda precisa de JavaScript para funcionar.</p></noscript>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

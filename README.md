@@ -1,0 +1,49 @@
+# LabCDE
+
+Site e sistema de reservas do Laboratório de Ciência de Dados e Estatística (IME/UFU).
+
+- O site é estático e fica no GitHub Pages.
+- As reservas ficam em uma planilha Google, atendida por um Google Apps Script (`backend/Code.gs`).
+- Só entra quem estiver na aba `Professores`. O acesso é por código enviado por e-mail, sem senha.
+
+## Ativar as reservas
+
+1. Abra [script.new](https://script.new) com a conta Google que será dona da planilha.
+2. Apague o conteúdo e cole o arquivo `backend/Code.gs`. Salve.
+3. Escolha a função `configurar`, clique em **Executar** e autorize. O registro de execução mostra o link da planilha criada.
+4. Clique em **Implantar > Nova implantação > App da Web**. Em "Executar como", escolha **Eu**. Em "Quem pode acessar", escolha **Qualquer pessoa**.
+5. Copie o endereço que termina em `/exec` para `js/config.js`.
+6. Na aba `Professores` da planilha, cadastre os professores do IME.
+
+"Qualquer pessoa" permite que o site consulte a agenda. Reservar e cancelar continuam exigindo o código.
+
+Ao mudar o `Code.gs`, cole a nova versão e use **Implantar > Gerenciar implantações > Editar > Nova versão**. Assim o endereço não muda.
+
+## Planilha
+
+| Aba | Para que serve |
+| --- | --- |
+| `Professores` | Quem pode reservar: `email`, `nome`, `papel` (`professor` ou `coordenador`), `ativo` (`sim` ou `não`) |
+| `Grade` | Aulas fixas do semestre. Atualize a cada semestre |
+| `Semestres` | Início e fim de cada período letivo |
+| `Bloqueios` | Feriados e manutenção. `periodos` vazio fecha o dia todo |
+| `Reposicoes` | Datas que seguem as aulas de outro dia da semana |
+| `Reservas` | Gravada pelo sistema |
+
+Os períodos são `M1` a `M6`, `T1` a `T6` e `N1` a `N5`, na ordem dos horários de aula. Datas podem ser `AAAA-MM-DD` ou `DD/MM/AAAA`.
+
+O calendário inicial segue a Resolução CONGRAD nº 158/2025 (campus Uberlândia).
+
+## Limites
+
+- Uma conta Google comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Acima disso os códigos de acesso param de chegar até o dia seguinte.
+- A antecedência de três dias úteis gera um aviso, sem impedir a reserva. Para exigir, mude `EXIGIR_ANTECEDENCIA` no `Code.gs`.
+
+## Desenvolvimento
+
+```
+node --test testes/*.test.js
+node ferramentas/gerar-demo.mjs demo.html
+```
+
+O segundo comando gera uma demonstração em um único arquivo, sem gravar nem enviar nada.
