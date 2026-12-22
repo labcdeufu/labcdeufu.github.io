@@ -10,6 +10,8 @@
 
 const FUSO = 'America/Sao_Paulo';
 const NOME_LAB = 'Laboratório de Ciência de Dados e Estatística';
+/** Quem responde a um e-mail do sistema fala com o laboratório. */
+const EMAIL_LAB = 'lab.cde@ime.ufu.br';
 
 /** Antecedência em dias úteis. Se EXIGIR for false, o site apenas avisa. */
 const ANTECEDENCIA_DIAS_UTEIS = 3;
@@ -259,7 +261,7 @@ function pedirCodigo_(p) {
   });
   try {
     MailApp.sendEmail({
-      to: email, name: NOME_LAB, subject: 'Código de acesso: ' + codigo,
+      to: email, name: NOME_LAB, replyTo: EMAIL_LAB, subject: 'Código de acesso: ' + codigo,
       body: 'Olá, ' + pessoa.nome + '.\n\nSeu código para reservar o laboratório é ' + codigo +
         '. Ele vale por 10 minutos.\n\nSe você não pediu este código, ignore esta mensagem.',
     });
@@ -571,7 +573,7 @@ function comTrava_(fn) {
 function avisar_(para, assunto, corpo, copia) {
   try {
     if (MailApp.getRemainingDailyQuota() <= EMAILS_PARA_CODIGOS) return;
-    const mensagem = { to: para, name: NOME_LAB, subject: assunto, body: corpo };
+    const mensagem = { to: para, name: NOME_LAB, replyTo: EMAIL_LAB, subject: assunto, body: corpo };
     if (copia.length) mensagem.bcc = copia.join(',');
     MailApp.sendEmail(mensagem);
   } catch (erro) { console.error(erro); }

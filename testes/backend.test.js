@@ -173,6 +173,7 @@ test('coordenação com dois e-mails recebe um aviso só, e cota baixa fica para
   s.falso.emails.length = 0;
   s.reservar(t, [{ data: '2027-03-03', periodos: ['M1'] }]);
   assert.deepEqual(s.falso.emails.map((m) => [m.to, m.bcc]), [['ana@ufu.br', 'coordenacao@exemplo.br']]);
+  assert.equal(s.falso.emails[0].replyTo, 'lab.cde@ime.ufu.br');
   s.definirCota(40);
   assert.equal(s.reservar(t, [{ data: '2027-03-03', periodos: ['M2'] }]).ok, true);
   assert.equal(s.falso.emails.length, 1);

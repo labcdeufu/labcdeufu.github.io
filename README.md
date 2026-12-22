@@ -34,6 +34,10 @@ Os períodos são `M1` a `M6`, `T1` a `T6` e `N1` a `N5`, na ordem dos horários
 
 O calendário inicial segue a Resolução CONGRAD nº 158/2025 (campus Uberlândia).
 
+## Contato
+
+O e-mail do laboratório é `lab.cde@ime.ufu.br`. Ele aparece no site e é o endereço de resposta dos e-mails do sistema (`EMAIL_LAB` no `Code.gs`).
+
 ## Limites
 
 - Uma conta Google comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Os últimos 40 do dia ficam reservados para os códigos de acesso: as confirmações param antes, e as reservas continuam valendo.
