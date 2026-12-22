@@ -113,7 +113,12 @@
       desenharGrade();
       desenharSelecao();
     } catch (erro) {
-      if (pedido === estado.pedido) avisar(erro.message);
+      if (pedido !== estado.pedido) return;
+      avisar(erro.message);
+      if (!estado.agenda) {
+        $('grade').replaceChildren(el('p', { class: 'carregar' },
+          el('button', { type: 'button', class: 'forte', onclick: () => location.reload() }, 'Tentar de novo')));
+      }
     } finally {
       if (pedido === estado.pedido) $('grade').classList.remove('carregando');
     }

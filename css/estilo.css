@@ -50,7 +50,8 @@ input, textarea { border: 1px solid #93a4ad; border-radius: 6px; padding: .5rem 
 
 .aviso { background: var(--amarelo-claro); border-radius: 6px; padding: .8rem 1rem; margin: 0 0 1rem; }
 .grade-caixa { margin-bottom: 3.5rem; min-height: 12rem; }
-.grade-caixa.carregando { opacity: .5; }
+.grade-caixa.carregando table { opacity: .5; }
+.carregar { padding: 2rem 0; text-align: center; color: var(--suave); }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 th, td { border: 1px solid var(--linha); padding: 0; }
 thead th { background: var(--fundo); padding: .5rem; font-size: .9rem; text-align: left; font-weight: 600; }
