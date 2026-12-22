@@ -36,11 +36,46 @@ O calendário inicial segue a Resolução CONGRAD nº 158/2025 (campus Uberlând
 
 ## Contato
 
-O e-mail do laboratório é `lab.cde@ime.ufu.br`. Ele aparece no site e é o endereço de resposta dos e-mails do sistema (`EMAIL_LAB` no `Code.gs`).
+O e-mail do laboratório é `lab.cde@ime.ufu.br` (`EMAIL_LAB` no `Code.gs`). Ele aparece no site e é o remetente dos e-mails do sistema quando a conta está conectada, como descrito abaixo. Sem a conexão, é o endereço de resposta.
+
+## E-mails pelo endereço do laboratório
+
+O e-mail da UFU é do Microsoft 365, e o Google não pode enviar em nome dele. Por isso o `Code.gs` envia os códigos de acesso e os avisos de reserva pelo Microsoft Graph, com a conta do laboratório conectada uma única vez. Sem a conexão, ou se ela cair, os e-mails saem pela conta Google que publicou o script, e a coordenação recebe um aviso por dia até refazer a conexão.
+
+### 1. Registrar o aplicativo na Microsoft
+
+Entre com `lab.cde@ime.ufu.br` no [Centro de administração do Microsoft Entra](https://entra.microsoft.com). Os nomes abaixo podem variar um pouco conforme a versão do portal.
+
+1. Abra **Registros de aplicativo > Novo registro**.
+2. Nome: `Reservas do LabCD&E`. Em "Tipos de conta com suporte", escolha **Somente um locatário**. Deixe o URI de redirecionamento em branco e clique em **Registrar**.
+3. Na "Visão geral", copie o **ID do aplicativo (cliente)**.
+4. Em **Autenticação**, ative **Permitir fluxos de cliente público** e salve.
+5. Em **Permissões de API > Adicionar uma permissão > Microsoft Graph > Permissões delegadas**, marque `Mail.Send` e clique em **Adicionar permissões**.
+
+Não crie segredo de cliente: o sistema não usa. Se o portal não deixar registrar o aplicativo, ou se a Microsoft pedir aprovação de administrador no passo de entrar com a conta, só o setor de TI da UFU pode liberar.
+
+### 2. Conectar a conta do laboratório
+
+1. Cole o `backend/Code.gs` no Apps Script e salve. **Ainda não crie a nova versão da implantação.**
+2. Recarregue a planilha. Aparece o menu **LabCD&E**.
+3. Escolha **LabCD&E > Conectar o e-mail do laboratório**. Na primeira vez o Google pede uma autorização nova (conectar-se a um serviço externo e mostrar janelas na planilha). Autorize e escolha o item de novo.
+4. Cole o ID do aplicativo. A janela mostra um endereço e um código.
+5. Em uma janela anônima do navegador, abra o endereço, digite o código, entre com `lab.cde@ime.ufu.br` e aceite o pedido de permissão.
+6. Volte à planilha e clique em **OK**. O sistema envia um teste para a caixa do laboratório e só fica conectado se esse envio der certo.
+7. Agora sim: **Implantar > Gerenciar implantações > Editar > Nova versão**.
+
+A ordem importa. A versão nova precisa da autorização do passo 3; publicada antes disso, o site para de responder até a autorização ser dada.
+
+### O que fica guardado
+
+- Um token que só permite enviar e-mail como a conta conectada (`Mail.Send`). O script não lê a caixa de entrada e nunca vê a senha. O token fica nas propriedades do script, ao alcance de quem pode editar a planilha.
+- O token se renova a cada envio. Ele vence após 90 dias sem uso ou quando a senha da conta muda: nesse caso, repita os passos 3 a 6.
+- Os avisos de reserva ficam nos "Itens Enviados" do laboratório. Os códigos de acesso não ficam.
+- **LabCD&E > Enviar um e-mail de teste** confere a conexão. **Desconectar** volta ao envio pelo Google.
 
 ## Limites
 
-- Uma conta Google comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Os últimos 40 do dia ficam reservados para os códigos de acesso: as confirmações param antes, e as reservas continuam valendo.
+- Sem a conexão com o Microsoft 365, vale a cota do Google: uma conta comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Os últimos 40 do dia ficam reservados para os códigos de acesso: as confirmações param antes, e as reservas continuam valendo.
 - A antecedência de três dias úteis gera um aviso, sem impedir a reserva. Para exigir, mude `EXIGIR_ANTECEDENCIA` no `Code.gs`.
 
 ## Desenvolvimento

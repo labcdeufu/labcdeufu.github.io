@@ -7,7 +7,31 @@
     const cache = new Map();
     const props = new Map();
     const abas = new Map();
+    const pedidos = [];
+    const dialogos = [];
+    const menus = [];
     let travado = false;
+
+    // Janelas da planilha: opcoes.responder(tipo, texto) diz o que a pessoa faz em cada uma.
+    const ui = {
+      ButtonSet: { OK: 'OK', OK_CANCEL: 'OK_CANCEL', YES_NO: 'YES_NO' },
+      Button: { OK: 'ok', CANCEL: 'cancel', YES: 'yes', NO: 'no', CLOSE: 'close' },
+      createMenu(nome) {
+        const menu = { nome, itens: [], addItem(texto, funcao) { menu.itens.push([texto, funcao]); return menu; }, addToUi() { menus.push(menu); } };
+        return menu;
+      },
+      alert(titulo, texto) {
+        dialogos.push(texto);
+        const r = opcoes.responder ? opcoes.responder('alerta', texto) : undefined;
+        return r === undefined ? ui.Button.OK : r;
+      },
+      prompt(titulo, texto) {
+        dialogos.push(texto);
+        const r = opcoes.responder ? opcoes.responder('pergunta', texto) : undefined;
+        const cancelou = r === undefined || r === null;
+        return { getSelectedButton: () => (cancelou ? ui.Button.CANCEL : ui.Button.OK), getResponseText: () => (cancelou ? '' : r) };
+      },
+    };
 
     function criarAba() {
       let dados = [];
@@ -42,10 +66,18 @@
     const resumo = (s) => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h + ':' + s.length; };
 
     return {
-      emails, planilha,
+      emails, planilha, pedidos, dialogos, menus, propriedades: props,
       globais: {
         Date: DataFalsa,
-        SpreadsheetApp: { getActiveSpreadsheet: () => planilha, flush() {} },
+        SpreadsheetApp: { getActiveSpreadsheet: () => planilha, flush() {}, getUi: () => ui },
+        // Nenhum pedido sai de verdade: opcoes.buscar(url, opcoes) faz o papel do outro servidor.
+        UrlFetchApp: {
+          fetch(url, o) {
+            pedidos.push({ url, opcoes: o });
+            const r = opcoes.buscar ? opcoes.buscar(url, o) : { status: 500, corpo: '' };
+            return { getResponseCode: () => r.status, getContentText: () => (typeof r.corpo === 'string' ? r.corpo : JSON.stringify(r.corpo)) };
+          },
+        },
         PropertiesService: {
           getScriptProperties: () => ({
             getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v),
@@ -75,9 +107,11 @@
           getUuid: () => raiz.crypto.randomUUID(),
           DigestAlgorithm: { SHA_256: 'sha256' },
           computeDigest: (_, s) => resumo(s), base64Encode: String, base64Decode: String,
+          base64DecodeWebSafe: (s) => raiz.atob(String(s).replace(/-/g, '+').replace(/_/g, '/')),
           newBlob: (t) => ({ getBytes: () => t, getDataAsString: () => t }), gzip: (b) => b, ungzip: (b) => b,
           formatDate(d, fuso, formato) {
             const s = new Date(d.getTime()).toLocaleString('sv-SE', { timeZone: fuso });
+            if (formato === 'HH:mm') return s.slice(11, 16);
             return formato === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16);
           },
         },
@@ -90,11 +124,14 @@
   /** Carrega o Code.gs com os serviços falsos e devolve uma função api(pedido). */
   raiz.carregarBackend = function (codigo, falso) {
     const nomes = Object.keys(falso.globais);
-    const fabrica = new Function(...nomes, codigo + '\nreturn { configurar, doPost, onEdit };');
+    const fabrica = new Function(...nomes, codigo +
+      '\nreturn { configurar, doPost, onEdit, menu: { onOpen, conectarEmail, testarEmail, desconectarEmail } };');
     const b = fabrica(...nomes.map((n) => falso.globais[n]));
     b.configurar();
     b.configurar(); // repetir não pode duplicar nada
     raiz.simularEdicao = b.onEdit;
-    return (pedido) => JSON.parse(b.doPost({ postData: { contents: JSON.stringify(pedido) } }).getContent());
+    const api = (pedido) => JSON.parse(b.doPost({ postData: { contents: JSON.stringify(pedido) } }).getContent());
+    api.menu = b.menu; // o que a coordenação aciona pelo menu da planilha
+    return api;
   };
 })(globalThis);

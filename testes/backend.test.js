@@ -6,18 +6,66 @@ const path = require('node:path');
 require('./google-falso.js');
 const codigo = fs.readFileSync(path.join(__dirname, '../backend/Code.gs'), 'utf8');
 
+/** Imitação do Microsoft 365: entrada por código, renovação de acesso e envio de e-mail. */
+function microsoftFalso(caixa) {
+  const ms = {
+    conta: 'lab.cde@ime.ufu.br', autorizado: true, renova: true, envio: 202, recusados: new Set(),
+    pedidos: [], enviados: [], renovacoes: 0,
+    responder(url, opcoes) {
+      ms.pedidos.push({ url, opcoes });
+      const campos = opcoes.payload;
+      if (url.endsWith('/oauth2/v2.0/devicecode')) {
+        return { status: 200, corpo: { device_code: 'DISPOSITIVO-' + ms.pedidos.length, user_code: 'ABCD1234', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 5 } };
+      }
+      if (url.endsWith('/oauth2/v2.0/token') && campos.grant_type === 'refresh_token') {
+        if (!ms.renova || campos.refresh_token !== 'renovacao-' + ms.renovacoes) {
+          return { status: 400, corpo: { error: 'invalid_grant', error_description: 'AADSTS700082: The refresh token has expired due to inactivity. Trace ID: abc Correlation ID: def' } };
+        }
+        ms.renovacoes++;
+        return { status: 200, corpo: { access_token: 'acesso-' + ms.renovacoes, refresh_token: 'renovacao-' + ms.renovacoes, expires_in: 3600 } };
+      }
+      if (url.endsWith('/oauth2/v2.0/token')) {
+        if (!ms.autorizado) return { status: 400, corpo: { error: 'authorization_pending', error_description: 'AADSTS70016: pending' } };
+        const identidade = 'cabecalho.' + Buffer.from(JSON.stringify({ preferred_username: ms.conta })).toString('base64url') + '.assinatura';
+        return { status: 200, corpo: { access_token: 'acesso-0', refresh_token: 'renovacao-0', id_token: identidade, expires_in: 3600 } };
+      }
+      if (url === 'https://graph.microsoft.com/v1.0/me/sendMail') {
+        const acesso = opcoes.headers.Authorization;
+        if (ms.recusados.has(acesso)) return { status: 401, corpo: { error: { code: 'InvalidAuthenticationToken', message: 'Token vencido.' } } };
+        if (ms.envio !== 202) return { status: ms.envio, corpo: { error: { code: 'Erro', message: 'Motivo da Microsoft.' } } };
+        const pedido = JSON.parse(campos);
+        ms.enviados.push({ acesso, ...pedido });
+        caixa.push({ para: pedido.message.toRecipients[0].emailAddress.address, assunto: pedido.message.subject });
+        return { status: 202, corpo: '' };
+      }
+      return { status: 404, corpo: '' };
+    },
+  };
+  return ms;
+}
+const ID_APP = '11111111-2222-3333-4444-555555555555';
+const destinos = (lista) => lista.map((d) => d.emailAddress.address);
+
 function montar(fonte = codigo) {
   let relogio = new Date('2027-03-01T10:00:00-03:00');
   let semEmail = false;
   let cota = 100;
-  const falso = criarGoogleFalso({ agora: () => relogio, falharEmail: () => semEmail, cota: () => cota, console: { error() {} } });
+  let janela = () => undefined;
+  const caixa = []; // tudo o que saiu, na ordem, pelo Google ou pelo Microsoft 365
+  const ms = microsoftFalso(caixa);
+  const falso = criarGoogleFalso({
+    agora: () => relogio, falharEmail: () => semEmail, cota: () => cota, console: { error() {} },
+    buscar: (url, o) => ms.responder(url, o), responder: (tipo, texto) => janela(tipo, texto),
+  });
+  const pelosCorreios = falso.emails.push.bind(falso.emails);
+  falso.emails.push = (m) => { caixa.push({ para: m.to, assunto: m.subject }); return pelosCorreios(m); };
   const api = carregarBackend(fonte, falso);
   const aba = (n) => falso.planilha.getSheetByName(n);
   const inserir = (n, l) => aba(n).getRange(aba(n).getLastRow() + 1, 1, 1, l.length).setValues([l]);
   inserir('Professores', ['Ana@ufu.br', 'Ana', 'professor', 'sim']);
   inserir('Professores', ['bia@ufu.br', 'Bia', 'professor', 'sim']);
   inserir('Professores', ['ex@ufu.br', 'Ex', 'professor', 'não']);
-  const codigoDe = (e) => falso.emails.filter((m) => m.to === e && /Código/.test(m.subject)).at(-1).subject.slice(-6);
+  const codigoDe = (e) => caixa.filter((m) => m.para === e && /Código/.test(m.assunto)).at(-1).assunto.slice(-6);
   const entrar = (email) => {
     assert.equal(api({ acao: 'pedirCodigo', email }).ok, true);
     const r = api({ acao: 'entrar', email, codigo: codigoDe(email.toLowerCase()) });
@@ -25,7 +73,18 @@ function montar(fonte = codigo) {
     return r.token;
   };
   const reservar = (token, itens, mais) => api({ acao: 'reservar', token, itens, disciplina: 'Amostragem', usuarios: 20, ...mais });
-  return { api, falso, aba, inserir, entrar, reservar, codigoDe, em: (s) => { relogio = new Date(s); }, cortarEmail: (v) => { semEmail = v; }, definirCota: (v) => { cota = v; } };
+  // A coordenação conecta a conta do laboratório pelo menu, aceitando cada janela.
+  const conectar = () => {
+    janela = (tipo, texto) => (tipo === 'pergunta' ? ID_APP : /mesmo assim/.test(texto) ? 'yes' : undefined);
+    api.menu.conectarEmail();
+    janela = () => undefined;
+    ms.enviados.length = 0;
+  };
+  return {
+    api, falso, aba, inserir, entrar, reservar, codigoDe, ms, conectar, menu: api.menu, props: falso.propriedades,
+    janelas: falso.dialogos, naJanela: (f) => { janela = f; },
+    em: (s) => { relogio = new Date(s); }, cortarEmail: (v) => { semEmail = v; }, definirCota: (v) => { cota = v; },
+  };
 }
 const dia = (r, data) => r.dias.find((d) => d.data === data);
 
@@ -204,4 +263,199 @@ test('exige o nome da disciplina ou da atividade e guarda o tipo', () => {
   assert.match(s.reservar(t, itens, { tipo: 'atividade', disciplina: ' 12 ' }).erro, /nome da atividade/);
   assert.equal(s.reservar(t, itens, { tipo: 'atividade', disciplina: 'Minicurso de R' }).ok, true);
   assert.equal(s.aba('Reservas').getDataRange().getValues()[1][13], 'atividade');
+});
+
+/* ---------- E-mail do laboratório pelo Microsoft 365 ---------- */
+
+test('sem conexão, tudo sai pelo Google e nada é pedido à Microsoft', () => {
+  const s = montar();
+  s.reservar(s.entrar('ana@ufu.br'), [{ data: '2027-03-02', periodos: ['M1'] }]);
+  assert.equal(s.falso.emails.length, 2);
+  assert.equal(s.falso.pedidos.length, 0);
+  s.menu.testarEmail();
+  assert.match(s.janelas.at(-1), /não está conectado/);
+});
+
+test('pelo menu da planilha, a coordenação conecta a conta do laboratório', () => {
+  const s = montar();
+  s.menu.onOpen();
+  assert.deepEqual(s.falso.menus[0].itens.map((i) => i[1]), ['conectarEmail', 'testarEmail', 'desconectarEmail']);
+  s.naJanela((tipo) => (tipo === 'pergunta' ? ' ' + ID_APP + ' ' : undefined));
+  s.menu.conectarEmail();
+
+  const [inicio, troca] = s.ms.pedidos;
+  assert.equal(inicio.url, 'https://login.microsoftonline.com/ime.ufu.br/oauth2/v2.0/devicecode');
+  assert.equal(inicio.opcoes.payload.client_id, ID_APP);
+  assert.match(inicio.opcoes.payload.scope, /offline_access .*Mail\.Send$/);
+  assert.equal(troca.opcoes.payload.grant_type, 'urn:ietf:params:oauth:grant-type:device_code');
+  assert.equal(troca.opcoes.payload.device_code, 'DISPOSITIVO-1');
+  assert.match(s.janelas[1], /microsoft\.com\/devicelogin[\s\S]*ABCD1234[\s\S]*lab\.cde@ime\.ufu\.br[\s\S]*até 10:15/);
+  assert.match(s.janelas.at(-1), /agora saem de lab\.cde@ime\.ufu\.br/);
+
+  // O teste vai para a própria caixa do laboratório, e nada passa pelo Google.
+  assert.deepEqual(s.ms.enviados.map((e) => [destinos(e.message.toRecipients), e.acesso]), [[['lab.cde@ime.ufu.br'], 'Bearer acesso-0']]);
+  assert.equal(s.falso.emails.length, 0);
+  assert.equal(s.props.get('ms:renovacao'), 'renovacao-0');
+  assert.equal(s.props.get('ms:conta'), 'lab.cde@ime.ufu.br');
+  assert.equal(s.props.has('ms:pendente'), false);
+
+  s.menu.testarEmail();
+  assert.match(s.janelas.at(-1), /Teste enviado de lab\.cde@ime\.ufu\.br/);
+  assert.equal(s.ms.enviados.length, 2);
+});
+
+test('conectado, códigos e avisos saem do e-mail do laboratório, mesmo com a cota do Google no fim', () => {
+  const s = montar();
+  s.conectar();
+  s.definirCota(0);
+  const token = s.entrar('ana@ufu.br');
+  const r = s.reservar(token, [{ data: '2027-03-02', periodos: ['M1'] }]);
+  assert.equal(r.ok, true);
+  const [codigo, aviso] = s.ms.enviados;
+  assert.match(codigo.message.subject, /^Código de acesso: \d{6}$/);
+  assert.deepEqual(destinos(codigo.message.toRecipients), ['ana@ufu.br']);
+  assert.deepEqual(codigo.message.bccRecipients, []);
+  assert.equal(codigo.message.body.contentType, 'Text');
+  assert.match(codigo.message.body.content, /Olá, Ana\.\n\nSeu código/);
+  assert.equal(codigo.saveToSentItems, false); // o código não fica na pasta de enviados do laboratório
+  assert.match(aviso.message.subject, /^Reserva confirmada/);
+  assert.deepEqual(destinos(aviso.message.bccRecipients), ['coordenacao@exemplo.br']);
+  assert.equal(aviso.saveToSentItems, true);
+  assert.equal(s.ms.enviados.length, 2);
+  assert.equal(s.falso.emails.length, 0);
+});
+
+test('quem entra com outra conta é avisado e só conecta se confirmar', () => {
+  const s = montar();
+  s.ms.conta = 'Fulano@ufu.br';
+  s.naJanela((tipo) => (tipo === 'pergunta' ? ID_APP : undefined));
+  s.menu.conectarEmail();
+  assert.match(s.janelas.at(-1), /Você entrou como fulano@ufu\.br, e não como lab\.cde@ime\.ufu\.br/);
+  assert.equal(s.props.has('ms:renovacao'), false);
+  assert.equal(s.ms.enviados.length, 0);
+
+  s.naJanela((tipo, texto) => (tipo === 'pergunta' ? ID_APP : /mesmo assim/.test(texto) ? 'yes' : undefined));
+  s.menu.conectarEmail();
+  assert.equal(s.props.get('ms:conta'), 'fulano@ufu.br');
+  assert.match(s.janelas.at(-1), /agora saem de fulano@ufu\.br/);
+});
+
+test('se a autorização ainda não chegou, o mesmo código serve na tentativa seguinte', () => {
+  const s = montar();
+  let perguntas = 0;
+  s.naJanela((tipo) => { if (tipo === 'pergunta') { perguntas++; return ID_APP; } return undefined; });
+  s.ms.autorizado = false;
+  s.menu.conectarEmail();
+  assert.match(s.janelas.at(-1), /ainda não recebeu a sua autorização[\s\S]*ABCD1234/);
+  assert.equal(s.props.has('ms:renovacao'), false);
+
+  s.ms.autorizado = true;
+  s.menu.conectarEmail();
+  assert.equal(perguntas, 1);
+  assert.equal(s.ms.pedidos.filter((p) => p.url.endsWith('/devicecode')).length, 1);
+  assert.equal(s.props.get('ms:conta'), 'lab.cde@ime.ufu.br');
+});
+
+test('código vencido, ID malformado e janela cancelada não deixam nada pela metade', () => {
+  const s = montar();
+  s.naJanela((tipo) => (tipo === 'pergunta' ? 'não sei' : undefined));
+  s.menu.conectarEmail();
+  assert.match(s.janelas.at(-1), /não parece um ID de aplicativo/);
+  assert.equal(s.ms.pedidos.length, 0);
+
+  s.naJanela(() => undefined); // fecha a pergunta sem responder
+  s.menu.conectarEmail();
+  assert.equal(s.ms.pedidos.length, 0);
+
+  s.naJanela((tipo) => (tipo === 'pergunta' ? ID_APP : 'cancel')); // recebe o código e desiste
+  s.menu.conectarEmail();
+  assert.equal(s.ms.pedidos.length, 1);
+  s.em('2027-03-01T10:20:00-03:00'); // o código valia 15 minutos
+  s.naJanela((tipo) => (tipo === 'pergunta' ? ID_APP : undefined));
+  s.menu.conectarEmail();
+  assert.equal(s.ms.pedidos.filter((p) => p.url.endsWith('/devicecode')).length, 2);
+  assert.equal(s.props.get('ms:renovacao'), 'renovacao-0');
+});
+
+test('se o envio de teste falhar, a conexão não fica ativa', () => {
+  const s = montar();
+  s.ms.envio = 403;
+  s.naJanela((tipo) => (tipo === 'pergunta' ? ID_APP : undefined));
+  s.menu.conectarEmail();
+  assert.match(s.janelas.at(-1), /envio de teste falhou[\s\S]*HTTP 403[\s\S]*Motivo da Microsoft/);
+  assert.equal(s.props.has('ms:renovacao'), false);
+  s.ms.envio = 202;
+  s.entrar('ana@ufu.br');
+  assert.equal(s.falso.emails.length, 1); // o código saiu pelo Google
+});
+
+test('o acesso vencido é renovado e o novo token de renovação fica guardado', () => {
+  const s = montar();
+  s.conectar();
+  s.em('2027-03-01T11:30:00-03:00'); // o token de acesso valia uma hora
+  s.entrar('ana@ufu.br');
+  assert.equal(s.ms.enviados[0].acesso, 'Bearer acesso-1');
+  assert.equal(s.props.get('ms:renovacao'), 'renovacao-1');
+  assert.equal(s.falso.emails.length, 0);
+});
+
+test('acesso recusado antes da hora é trocado e o envio é repetido', () => {
+  const s = montar();
+  s.conectar();
+  s.ms.recusados.add('Bearer acesso-0');
+  s.entrar('ana@ufu.br');
+  assert.equal(s.ms.enviados[0].acesso, 'Bearer acesso-1');
+  assert.equal(s.falso.emails.length, 0);
+});
+
+test('se a conexão cair, o código sai pelo Google e o laboratório é avisado uma vez por dia', () => {
+  const s = montar();
+  s.conectar();
+  s.em('2027-03-01T12:00:00-03:00');
+  s.ms.renova = false; // a Microsoft cancelou a autorização
+  s.entrar('ana@ufu.br'); // entrar continua funcionando
+  assert.deepEqual(s.falso.emails.map((m) => m.to), ['lab.cde@ime.ufu.br,coordenacao@exemplo.br', 'ana@ufu.br']);
+  assert.match(s.falso.emails[0].body, /Conectar o e-mail do laboratório[\s\S]*Refaça a conexão[\s\S]*AADSTS700082/);
+  assert.ok(!/Trace ID/.test(s.falso.emails[0].body));
+  assert.equal(s.falso.emails[1].replyTo, 'lab.cde@ime.ufu.br');
+
+  s.entrar('bia@ufu.br');
+  assert.equal(s.falso.emails.length, 3); // sem segundo aviso no mesmo dia
+  s.em('2027-03-02T09:00:00-03:00');
+  s.entrar('ana@ufu.br');
+  assert.equal(s.falso.emails.length, 5); // no dia seguinte, avisa de novo
+
+  s.menu.testarEmail();
+  assert.match(s.janelas.at(-1), /O envio falhou[\s\S]*AADSTS700082/);
+});
+
+test('falha passageira da Microsoft usa o Google sem alarmar ninguém', () => {
+  const s = montar();
+  s.conectar();
+  s.ms.envio = 503;
+  s.entrar('ana@ufu.br');
+  assert.deepEqual(s.falso.emails.map((m) => m.to), ['ana@ufu.br']);
+  s.ms.envio = 202;
+  s.em('2027-03-01T10:05:00-03:00');
+  s.entrar('bia@ufu.br');
+  assert.equal(s.falso.emails.length, 1); // a conexão continua de pé
+});
+
+test('desconectar devolve o envio ao Google e guarda o ID para a próxima conexão', () => {
+  const s = montar();
+  s.conectar();
+  s.naJanela(() => undefined); // não confirma
+  s.menu.desconectarEmail();
+  assert.equal(s.props.get('ms:renovacao'), 'renovacao-0');
+  s.naJanela(() => 'yes');
+  s.menu.desconectarEmail();
+  assert.equal(s.props.has('ms:renovacao'), false);
+  assert.equal(s.props.has('ms:conta'), false);
+  s.entrar('ana@ufu.br');
+  assert.equal(s.falso.emails.length, 1);
+
+  s.naJanela((tipo) => (tipo === 'pergunta' ? '' : undefined)); // em branco: o mesmo ID de antes
+  s.menu.conectarEmail();
+  assert.equal(s.ms.pedidos.at(-3).opcoes.payload.client_id, ID_APP);
+  assert.equal(s.props.get('ms:conta'), 'lab.cde@ime.ufu.br');
 });

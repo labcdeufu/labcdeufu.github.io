@@ -4,6 +4,9 @@
  * Roda no Google Apps Script e guarda tudo em uma planilha Google.
  * Instalação: veja o README.md. Execute configurar() uma única vez.
  *
+ * Os e-mails saem do endereço do laboratório (Microsoft 365) depois da conexão feita
+ * no menu "LabCD&E" da planilha. Sem ela, saem pela conta Google que publicou o script.
+ *
  * O script vive dentro da planilha e só tem acesso a ela:
  * @OnlyCurrentDoc
  */
@@ -260,11 +263,9 @@ function pedirCodigo_(p) {
     return novo;
   });
   try {
-    MailApp.sendEmail({
-      to: email, name: NOME_LAB, replyTo: EMAIL_LAB, subject: 'Código de acesso: ' + codigo,
-      body: 'Olá, ' + pessoa.nome + '.\n\nSeu código para reservar o laboratório é ' + codigo +
-        '. Ele vale por 10 minutos.\n\nSe você não pediu este código, ignore esta mensagem.',
-    });
+    enviar_(email, 'Código de acesso: ' + codigo,
+      'Olá, ' + pessoa.nome + '.\n\nSeu código para reservar o laboratório é ' + codigo +
+      '. Ele vale por 10 minutos.\n\nSe você não pediu este código, ignore esta mensagem.', [], true);
   } catch (erro) {
     console.error(erro);
     CacheService.getScriptCache().remove('espera:' + email);
@@ -561,6 +562,284 @@ function lerReservas_() {
   });
 }
 
+/* ---------- E-mail ---------- */
+
+/**
+ * Os e-mails do sistema saem de EMAIL_LAB, pelo Microsoft 365, depois que a coordenação
+ * conecta a conta no menu "LabCD&E" da planilha (passo a passo no README.md).
+ * Sem conexão, ou se ela falhar, saem pela conta Google que publicou o script,
+ * com resposta para EMAIL_LAB.
+ */
+const MICROSOFT = {
+  entrada: 'https://login.microsoftonline.com/' + EMAIL_LAB.split('@')[1] + '/oauth2/v2.0/',
+  envio: 'https://graph.microsoft.com/v1.0/me/sendMail',
+  // Só o necessário: saber quem entrou, enviar e-mail e renovar o acesso sem pedir de novo.
+  escopo: 'openid profile offline_access https://graph.microsoft.com/Mail.Send',
+};
+
+/** "essencial" é o código de acesso: sai mesmo com a cota do Google no fim e não fica nos Enviados. */
+function enviar_(para, assunto, corpo, copia, essencial) {
+  if (enviarPeloLaboratorio_(para, assunto, corpo, copia, !essencial)) return;
+  if (!essencial && MailApp.getRemainingDailyQuota() <= EMAILS_PARA_CODIGOS) return;
+  const mensagem = { to: para, name: NOME_LAB, replyTo: EMAIL_LAB, subject: assunto, body: corpo };
+  if (copia.length) mensagem.bcc = copia.join(',');
+  MailApp.sendEmail(mensagem);
+}
+
+/** Devolve false quando não há conexão ou quando ela falha: o envio segue pelo Google. */
+function enviarPeloLaboratorio_(para, assunto, corpo, copia, guardar) {
+  if (!PropertiesService.getScriptProperties().getProperty('ms:renovacao')) return false;
+  try {
+    enviarMicrosoft_(para, assunto, corpo, copia, guardar);
+    return true;
+  } catch (erro) {
+    console.error(erro);
+    if (erro.conexao) avisarQueda_(erro.message);
+    return false;
+  }
+}
+
+function enviarMicrosoft_(para, assunto, corpo, copia, guardar) {
+  const destino = function (e) { return { emailAddress: { address: e } }; };
+  const pedido = JSON.stringify({
+    message: {
+      subject: assunto, body: { contentType: 'Text', content: corpo },
+      toRecipients: [destino(para)], bccRecipients: copia.map(destino),
+    },
+    saveToSentItems: guardar,
+  });
+  for (let tentativa = 0; ; tentativa++) {
+    const r = UrlFetchApp.fetch(MICROSOFT.envio, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + acessoMicrosoft_() }, payload: pedido,
+    });
+    const status = r.getResponseCode();
+    if (status === 202) return;
+    // Acesso recusado antes da hora: descarta o guardado e tenta uma vez com um novo.
+    if (status === 401 && tentativa === 0) {
+      CacheService.getScriptCache().remove('ms:acesso');
+      continue;
+    }
+    let motivo = r.getContentText().slice(0, 300);
+    try { motivo = JSON.parse(r.getContentText()).error.message || motivo; } catch (e) { /* resposta sem JSON */ }
+    const erro = new Error('O Microsoft 365 recusou o envio (HTTP ' + status + '): ' + motivo);
+    erro.conexao = status === 401 || status === 403;
+    throw erro;
+  }
+}
+
+/** Token de acesso em vigor: o guardado ou um novo, obtido com o token de renovação. */
+function acessoMicrosoft_() {
+  const guardado = CacheService.getScriptCache().get('ms:acesso');
+  if (guardado) return guardado;
+  const props = PropertiesService.getScriptProperties();
+  const r = pedirMicrosoft_('token', {
+    grant_type: 'refresh_token', client_id: props.getProperty('ms:cliente'),
+    refresh_token: props.getProperty('ms:renovacao'), scope: MICROSOFT.escopo,
+  });
+  if (!r.access_token) {
+    const erro = new Error('O Microsoft 365 não renovou o acesso. ' + explicarMicrosoft_(r));
+    erro.conexao = ['invalid_grant', 'interaction_required', 'invalid_client', 'unauthorized_client'].indexOf(r.error) >= 0;
+    throw erro;
+  }
+  guardarAcesso_(r);
+  return r.access_token;
+}
+
+/** A Microsoft troca o token de renovação a cada uso: o novo vale por mais 90 dias. */
+function guardarAcesso_(r) {
+  if (r.refresh_token) PropertiesService.getScriptProperties().setProperty('ms:renovacao', r.refresh_token);
+  const segundos = Math.max(60, Math.min(21600, Number(r.expires_in || 3600) - 300));
+  CacheService.getScriptCache().put('ms:acesso', r.access_token, segundos);
+}
+
+function pedirMicrosoft_(caminho, campos) {
+  const r = UrlFetchApp.fetch(MICROSOFT.entrada + caminho, { method: 'post', payload: campos, muteHttpExceptions: true });
+  try { return JSON.parse(r.getContentText()); } catch (erro) {
+    return { error: 'resposta_invalida', error_description: 'Resposta inesperada (HTTP ' + r.getResponseCode() + ').' };
+  }
+}
+
+/** Mensagem da Microsoft, sem os identificadores de rastreio, com o que fazer nos casos conhecidos. */
+function explicarMicrosoft_(r) {
+  const original = texto_(r.error_description || r.error || 'Sem detalhes.').split(/\s*Trace ID:/)[0];
+  const dicas = [
+    [/AADSTS7000218/, 'No registro do aplicativo, em Autenticação, ative "Permitir fluxos de cliente público" e salve.'],
+    [/AADSTS700016|AADSTS90002|AADSTS900023/, 'Confira o ID do aplicativo: ele precisa ter sido registrado na organização da UFU.'],
+    [/AADSTS65001|AADSTS90094/, 'A UFU exige que um administrador aprove este aplicativo. Fale com o setor de TI.'],
+    [/AADSTS53003|AADSTS530\d\d/, 'A UFU bloqueia este tipo de entrada. Fale com o setor de TI.'],
+    [/AADSTS700082|AADSTS50173|AADSTS70000|AADSTS50078|invalid_grant/, 'A autorização venceu ou foi cancelada. Refaça a conexão no menu LabCD&E da planilha.'],
+  ];
+  const dica = dicas.filter(function (d) { return d[0].test(original) || d[0].test(texto_(r.error)); })[0];
+  return (dica ? dica[1] + '\n\n' : '') + 'Mensagem da Microsoft: ' + original;
+}
+
+/** Uma vez por dia, avisa pelo Google que o e-mail do laboratório parou de enviar. */
+function avisarQueda_(motivo) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const hoje = agora_().slice(0, 10);
+    if (props.getProperty('ms:avisado') === hoje) return;
+    props.setProperty('ms:avisado', hoje);
+    MailApp.sendEmail({
+      to: [EMAIL_LAB].concat(coordenacao_({ nome: '' })).join(','), name: NOME_LAB,
+      subject: 'O sistema de reservas não conseguiu enviar pelo e-mail do laboratório',
+      body: 'Os e-mails do sistema estão saindo pela conta Google que publicou o sistema, até a conexão ser refeita. ' +
+        'As reservas continuam funcionando.\n\nPara refazer: abra a planilha de reservas e use o menu ' +
+        'LabCD&E > Conectar o e-mail do laboratório.\n\n' + motivo,
+    });
+  } catch (erro) { console.error(erro); }
+}
+
+/* ---------- Menu da planilha: conexão com o e-mail do laboratório ---------- */
+
+const TITULO_EMAIL = 'E-mail do laboratório';
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('LabCD&E')
+    .addItem('Conectar o e-mail do laboratório', 'conectarEmail')
+    .addItem('Enviar um e-mail de teste', 'testarEmail')
+    .addItem('Desconectar o e-mail do laboratório', 'desconectarEmail')
+    .addToUi();
+}
+
+/**
+ * A coordenação informa o ID do aplicativo registrado no Microsoft Entra, digita na página
+ * da Microsoft o código mostrado aqui e entra com a conta do laboratório. O script nunca vê a senha.
+ */
+function conectarEmail() {
+  const ui = SpreadsheetApp.getUi();
+  const props = PropertiesService.getScriptProperties();
+  try {
+    let pendente = JSON.parse(props.getProperty('ms:pendente') || 'null');
+    if (!pendente || pendente.vence < Date.now() + 60000) {
+      const atual = props.getProperty('ms:cliente') || '';
+      const pergunta = ui.prompt(TITULO_EMAIL, 'Cole o "ID do aplicativo (cliente)" registrado no Microsoft Entra.' +
+        (atual ? '\nDeixe em branco para usar o mesmo de antes.' : ''), ui.ButtonSet.OK_CANCEL);
+      if (pergunta.getSelectedButton() !== ui.Button.OK) return;
+      const cliente = texto_(pergunta.getResponseText()) || atual;
+      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(cliente)) {
+        falha_('Isso não parece um ID de aplicativo. O formato é 00000000-0000-0000-0000-000000000000.');
+      }
+      pendente = iniciarConexao_(cliente);
+    }
+    const ate = Utilities.formatDate(new Date(pendente.vence), FUSO, 'HH:mm');
+    const seguir = ui.alert(TITULO_EMAIL,
+      '1. Abra ' + pendente.endereco + ' em uma janela anônima do navegador.\n' +
+      '2. Digite o código ' + pendente.codigo + '\n' +
+      '3. Entre com ' + EMAIL_LAB + ' e aceite o pedido de permissão.\n\n' +
+      'Só depois clique em OK. O código vale até ' + ate + '.', ui.ButtonSet.OK_CANCEL);
+    if (seguir !== ui.Button.OK) return;
+
+    const r = concluirConexao_(pendente);
+    if (!r) {
+      ui.alert(TITULO_EMAIL, 'A Microsoft ainda não recebeu a sua autorização. Termine os passos na página dela e ' +
+        'escolha de novo "Conectar o e-mail do laboratório": o código ' + pendente.codigo + ' continua valendo até ' + ate + '.',
+        ui.ButtonSet.OK);
+      return;
+    }
+    props.deleteProperty('ms:pendente');
+    const conta = contaDoToken_(r.id_token);
+    if (conta !== EMAIL_LAB) {
+      const aviso = conta
+        ? 'Você entrou como ' + conta + ', e não como ' + EMAIL_LAB + '. Os e-mails do sistema sairiam desse endereço.'
+        : 'Não foi possível conferir com qual conta você entrou.';
+      if (ui.alert(TITULO_EMAIL, aviso + '\n\nUsar essa conta mesmo assim?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+    }
+
+    desligarMicrosoft_();
+    props.setProperty('ms:cliente', pendente.cliente);
+    props.setProperty('ms:conta', conta);
+    guardarAcesso_(r);
+    // Só fica conectado se um envio de verdade der certo.
+    try {
+      enviarMicrosoft_(EMAIL_LAB, 'Teste: os e-mails do sistema de reservas saem deste endereço',
+        'Se você recebeu esta mensagem, a conexão funcionou. Códigos de acesso e avisos de reserva ' +
+        'passam a sair de ' + (conta || 'a conta conectada') + '.', [], true);
+    } catch (erro) {
+      desligarMicrosoft_();
+      falha_('A conta entrou, mas o envio de teste falhou. A conexão não ficou ativa: os e-mails saem pela ' +
+        'conta Google até você conectar de novo.\n\n' + erro.message);
+    }
+    ui.alert(TITULO_EMAIL, 'Pronto. Os e-mails do sistema agora saem de ' + (conta || 'a conta conectada') +
+      '.\n\nEnviamos um teste para ' + EMAIL_LAB + ': confira se chegou.', ui.ButtonSet.OK);
+  } catch (erro) {
+    if (!erro.publico) console.error(erro);
+    ui.alert(TITULO_EMAIL, erro.message, ui.ButtonSet.OK);
+  }
+}
+
+function testarEmail() {
+  const ui = SpreadsheetApp.getUi();
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('ms:renovacao')) {
+    ui.alert(TITULO_EMAIL, 'O e-mail do laboratório não está conectado. Os e-mails do sistema saem pela conta Google ' +
+      'que publicou o sistema, com resposta para ' + EMAIL_LAB + '.', ui.ButtonSet.OK);
+    return;
+  }
+  try {
+    enviarMicrosoft_(EMAIL_LAB, 'Teste do sistema de reservas', 'Este é um teste pedido no menu da planilha de reservas.', [], true);
+    ui.alert(TITULO_EMAIL, 'Teste enviado de ' + (props.getProperty('ms:conta') || 'a conta conectada') + ' para ' +
+      EMAIL_LAB + '. Confira a caixa de entrada.', ui.ButtonSet.OK);
+  } catch (erro) {
+    console.error(erro);
+    ui.alert(TITULO_EMAIL, 'O envio falhou. Enquanto isso, os e-mails saem pela conta Google.\n\n' + erro.message, ui.ButtonSet.OK);
+  }
+}
+
+function desconectarEmail() {
+  const ui = SpreadsheetApp.getUi();
+  const pergunta = 'Os e-mails do sistema voltam a sair pela conta Google que publicou o sistema. Desconectar?';
+  if (ui.alert(TITULO_EMAIL, pergunta, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  desligarMicrosoft_();
+  ui.alert(TITULO_EMAIL, 'Desconectado.', ui.ButtonSet.OK);
+}
+
+/** Pede à Microsoft o código que a pessoa digita ao entrar com a conta do laboratório. */
+function iniciarConexao_(cliente) {
+  const r = pedirMicrosoft_('devicecode', { client_id: cliente, scope: MICROSOFT.escopo });
+  if (!r.device_code || !r.user_code) falha_('A Microsoft não aceitou o pedido. ' + explicarMicrosoft_(r));
+  const pendente = {
+    cliente: cliente, dispositivo: r.device_code, codigo: r.user_code,
+    endereco: r.verification_uri || 'https://microsoft.com/devicelogin',
+    vence: Date.now() + Number(r.expires_in || 900) * 1000,
+  };
+  PropertiesService.getScriptProperties().setProperty('ms:pendente', JSON.stringify(pendente));
+  return pendente;
+}
+
+/** Troca o código pelos tokens. Devolve null enquanto a pessoa não termina de entrar. */
+function concluirConexao_(pendente) {
+  const r = pedirMicrosoft_('token', {
+    grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+    client_id: pendente.cliente, device_code: pendente.dispositivo,
+  });
+  if (r.error === 'authorization_pending' || r.error === 'slow_down') return null;
+  if (r.access_token && r.refresh_token) return r;
+  PropertiesService.getScriptProperties().deleteProperty('ms:pendente');
+  if (r.error === 'authorization_declined') falha_('O pedido de permissão foi recusado na página da Microsoft. Nada mudou.');
+  if (r.error === 'expired_token') falha_('O código venceu. Escolha "Conectar o e-mail do laboratório" para receber outro.');
+  if (r.access_token) falha_('A Microsoft não liberou o acesso contínuo (offline_access), e sem ele a conexão cairia em uma hora.');
+  falha_('A Microsoft não concluiu a conexão. ' + explicarMicrosoft_(r));
+}
+
+/** E-mail de quem entrou, lido do token de identidade. Vazio se não der para ler. */
+function contaDoToken_(idToken) {
+  try {
+    let parte = String(idToken).split('.')[1];
+    while (parte.length % 4) parte += '=';
+    const dados = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parte)).getDataAsString());
+    return normalizarEmail_(dados.preferred_username || dados.email || dados.upn);
+  } catch (erro) { return ''; }
+}
+
+/** Esquece a conta conectada. O ID do aplicativo fica, para facilitar uma nova conexão. */
+function desligarMicrosoft_() {
+  const props = PropertiesService.getScriptProperties();
+  ['ms:renovacao', 'ms:conta', 'ms:pendente', 'ms:avisado'].forEach(function (chave) { props.deleteProperty(chave); });
+  CacheService.getScriptCache().remove('ms:acesso');
+}
+
 /* ---------- Utilidades ---------- */
 
 function comTrava_(fn) {
@@ -571,12 +850,7 @@ function comTrava_(fn) {
 
 /** Um aviso que falha não desfaz a reserva, que já está gravada. */
 function avisar_(para, assunto, corpo, copia) {
-  try {
-    if (MailApp.getRemainingDailyQuota() <= EMAILS_PARA_CODIGOS) return;
-    const mensagem = { to: para, name: NOME_LAB, replyTo: EMAIL_LAB, subject: assunto, body: corpo };
-    if (copia.length) mensagem.bcc = copia.join(',');
-    MailApp.sendEmail(mensagem);
-  } catch (erro) { console.error(erro); }
+  try { enviar_(para, assunto, corpo, copia, false); } catch (erro) { console.error(erro); }
 }
 
 /** E-mails da coordenação, um por pessoa, sem quem fez a ação. */
