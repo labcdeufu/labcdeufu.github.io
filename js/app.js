@@ -4,7 +4,7 @@
   const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const estado = {
-    semana: null, agenda: null, dias: new Map(), visivel: 0, escolha: new Map(), pedido: 0, modo: 'datas', atualizada: 0,
+    data: null, visao: null, agenda: null, dias: new Map(), escolha: new Map(), pedido: 0, modo: 'datas', atualizada: 0,
     token: localStorage.getItem('labcde-token') || sessionStorage.getItem('labcde-token'), pessoa: null, minhas: [],
   };
 
@@ -52,6 +52,8 @@
   const curta = (data) => data.slice(8) + '/' + data.slice(5, 7);
   const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const agora = () => new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16);
+  const nomeDia = (data) => DIAS[diaDaSemana(data)];
+  const semDomingo = (data) => (diaDaSemana(data) ? data : somar(data, 1));
   const tituloSemana = (seg) => {
     const sab = somar(seg, 5);
     const [m1, m2] = [MESES[seg.slice(5, 7) - 1], MESES[sab.slice(5, 7) - 1]];
@@ -91,7 +93,7 @@
 
   /* ---------- Agenda ---------- */
 
-  /** Recebe a agenda inteira de uma vez. Trocar de semana não consulta o servidor. */
+  /** Recebe a agenda inteira de uma vez. Trocar de dia, semana ou mês não consulta o servidor. */
   function usarAgenda(agenda) {
     const primeira = !estado.agenda;
     estado.agenda = agenda;
@@ -101,8 +103,7 @@
       const dia = hoje();
       const dentro = agenda.semestres.some((s) => s.inicio <= dia && dia <= s.fim);
       const proximo = agenda.semestres.map((s) => s.inicio).filter((i) => i > dia).sort()[0];
-      estado.visivel = dentro ? Math.min((diaDaSemana(dia) + 6) % 7, 5) : 0;
-      estado.semana = segundaDe(!dentro && proximo ? proximo : dia);
+      estado.data = semDomingo(!dentro && proximo ? proximo : dia);
     }
     // Um horário escolhido pode ter sido ocupado por outra pessoa.
     for (const [chave, e] of estado.escolha) if (ocupacaoEm(diaDe(e.data), periodo(e.periodo))) estado.escolha.delete(chave);
@@ -153,11 +154,47 @@
   }
 
   const diaDe = (data) => estado.dias.get(data) || { data, semestre: null, reposicao: null, ocupacoes: [] };
-  const diasDaSemana = () => [0, 1, 2, 3, 4, 5].map((i) => diaDe(somar(estado.semana, i)));
 
-  function irPara(semana) {
-    estado.semana = semana;
+  /** Dias úteis, de segunda a sábado, que a visão atual mostra. */
+  function diasVisiveis() {
+    if (estado.visao === 'dia') return [diaDe(estado.data)];
+    if (estado.visao === 'semana') return semanaDe(estado.data);
+    const mes = estado.data.slice(0, 7);
+    const dias = [];
+    for (let d = mes + '-01'; d.startsWith(mes); d = somar(d, 1)) if (diaDaSemana(d)) dias.push(diaDe(d));
+    return dias;
+  }
+  const semanaDe = (data) => [0, 1, 2, 3, 4, 5].map((i) => diaDe(somar(segundaDe(data), i)));
+
+  /** Primeiro e último dia que a agenda mostra. */
+  const limites = () => ({
+    primeiro: semDomingo(hoje()),
+    ultimo: estado.agenda.semestres.map((s) => s.fim).sort().at(-1) || semDomingo(hoje()),
+  });
+
+  function irPara(data, visao = estado.visao) {
+    const { primeiro, ultimo } = limites();
+    estado.data = semDomingo(data < primeiro ? primeiro : data > ultimo ? ultimo : data);
+    estado.visao = visao;
     desenharGrade();
+  }
+
+  function andar(sentido) {
+    if (!estado.agenda) return;
+    const { data, visao } = estado;
+    if (visao === 'semana') return irPara(somar(data, 7 * sentido));
+    if (visao === 'mes') {
+      const primeiroDoMes = data.slice(0, 7) + '-01';
+      return irPara(somar(primeiroDoMes, sentido > 0 ? 31 : -1).slice(0, 7) + '-01');
+    }
+    const vizinho = somar(data, sentido);
+    irPara(diaDaSemana(vizinho) ? vizinho : somar(vizinho, sentido));
+  }
+
+  function escolherVisao(visao) {
+    localStorage.setItem('labcde-visao', visao);
+    estado.visao = visao;
+    if (estado.agenda) desenharGrade();
   }
 
   function avisar(texto) {
@@ -165,50 +202,114 @@
     $('aviso-agenda').hidden = !texto;
   }
 
+  const TITULOS = {
+    dia: (data) => `${nomeDia(data)}, ${+data.slice(8)} de ${MESES[data.slice(5, 7) - 1]}`,
+    semana: (data) => tituloSemana(segundaDe(data)),
+    mes: (data) => `${MESES[data.slice(5, 7) - 1]} de ${data.slice(0, 4)}`.replace(/^./, (l) => l.toUpperCase()),
+  };
+  const NAVEGAR = { dia: ['Dia anterior', 'Próximo dia'], semana: ['Semana anterior', 'Próxima semana'], mes: ['Mês anterior', 'Próximo mês'] };
+  const FORA = { dia: 'Este dia está', semana: 'Esta semana está', mes: 'Este mês está' };
+
   function desenharGrade() {
-    const { periodos, semestres } = estado.agenda;
-    const dias = diasDaSemana();
-    const ultimo = semestres.map((s) => s.fim).sort().at(-1);
-    $('anterior').disabled = estado.semana <= segundaDe(hoje());
-    $('proxima').disabled = !ultimo || estado.semana >= segundaDe(ultimo);
-    $('ir-data').min = hoje();
-    $('ir-data').max = ultimo || '';
+    const { data, visao } = estado;
+    const { primeiro, ultimo } = limites();
+    const dias = diasVisiveis();
+    // Dois dias da mesma unidade (dia, semana ou mês) têm a mesma chave.
+    const unidade = { dia: (d) => d, semana: segundaDe, mes: (d) => d.slice(0, 7) }[visao];
+    $('anterior').disabled = unidade(data) <= unidade(primeiro);
+    $('proxima').disabled = unidade(data) >= unidade(ultimo);
+    $('anterior').setAttribute('aria-label', NAVEGAR[visao][0]);
+    $('proxima').setAttribute('aria-label', NAVEGAR[visao][1]);
+    $('titulo-agenda').textContent = TITULOS[visao](data);
+    $('ir-data').min = primeiro;
+    $('ir-data').max = ultimo;
+    $('ir-data').value = data;
+    $('fora-periodo').textContent = `${FORA[visao]} fora do período letivo. Não há reservas.`;
     $('fora-periodo').hidden = dias.some((d) => d.semestre);
-    $('titulo-semana').textContent = tituloSemana(estado.semana);
-    $('ir-data').value = estado.semana;
-    const classe = (i) => (i === estado.visivel ? 'visivel' : '');
+    $('dica-mes').hidden = visao !== 'mes';
+    document.querySelectorAll('[data-visao]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.visao === visao)));
 
-    $('abas-dias').replaceChildren(...dias.map((d, i) => el('button', {
-      type: 'button', 'aria-pressed': String(i === estado.visivel), 'aria-label': `${DIAS[i + 1]}, ${curta(d.data)}`,
-      onclick: () => { estado.visivel = i; desenharGrade(); $('abas-dias').children[i].focus(); },
-    }, DIAS[i + 1].slice(0, 3), el('small', {}, d.data.slice(8)))));
+    $('abas-dias').hidden = visao !== 'dia';
+    $('abas-dias').replaceChildren(...semanaDe(data).map((d, i) => el('button', {
+      type: 'button', 'aria-pressed': String(d.data === data), 'aria-label': `${nomeDia(d.data)}, ${curta(d.data)}`,
+      disabled: d.data < primeiro || d.data > ultimo,
+      onclick: () => { irPara(d.data); $('abas-dias').children[i].focus(); },
+    }, nomeDia(d.data).slice(0, 3), el('small', {}, d.data.slice(8)))));
 
-    const cabeca = el('tr', {}, el('th', { class: 'hora', scope: 'col' }, 'Horário'), ...dias.map((d, i) => el('th', {
-      scope: 'col', 'data-dia': String(i), class: `${classe(i)} ${d.data === hoje() ? 'hoje' : ''}`,
-    }, DIAS[i + 1], el('small', {}, curta(d.data) + (d.reposicao ? `, aulas de ${d.reposicao}` : '')))));
+    $('grade').className = `grade-caixa visao-${visao}`;
+    $('grade').replaceChildren(visao === 'mes' ? tabelaMes(dias) : tabelaHorarios(dias));
+  }
+
+  /** Dia e semana: uma linha por horário de aula. */
+  function tabelaHorarios(dias) {
+    const { periodos } = estado.agenda;
+    const cabeca = el('tr', {}, el('th', { class: 'hora', scope: 'col' }, 'Horário'), ...dias.map((d) => {
+      const nome = nomeDia(d.data);
+      const texto = [el('span', {}, nome.slice(0, 3), el('span', { class: 'resto' }, nome.slice(3))),
+        el('small', {}, curta(d.data) + (d.reposicao ? `, aulas de ${d.reposicao}` : ''))];
+      return el('th', { scope: 'col', class: d.data === hoje() ? 'hoje' : '' }, ...(dias.length === 1 ? texto : [el('button', {
+        type: 'button', class: 'abrir-dia', 'aria-label': `Ver só ${nome}, ${curta(d.data)}`, onclick: () => irPara(d.data, 'dia'),
+      }, ...texto)]));
+    }));
 
     const corpo = el('tbody');
     periodos.forEach((p, n) => {
       const novoTurno = !n || periodos[n - 1].turno !== p.turno;
-      if (novoTurno) corpo.append(el('tr', { class: 'turno' }, el('th', { colspan: '7', scope: 'colgroup' }, p.turno)));
-      corpo.append(el('tr', {}, el('th', { class: 'hora', scope: 'row' }, `${p.inicio} às ${p.fim}`),
-        ...dias.map((d, i) => celula(d, p, novoTurno ? null : periodos[n - 1], i, classe(i)))));
+      if (novoTurno) corpo.append(el('tr', { class: 'turno' }, el('th', { colspan: String(dias.length + 1), scope: 'colgroup' }, p.turno)));
+      corpo.append(el('tr', {}, el('th', { class: 'hora', scope: 'row' }, p.inicio, el('span', { class: 'resto' }, ` às ${p.fim}`)),
+        ...dias.map((d) => celula(d, p, novoTurno ? null : periodos[n - 1]))));
     });
-    $('grade').replaceChildren(el('table', {}, el('thead', {}, cabeca), corpo));
+    return el('table', {}, el('thead', {}, cabeca), corpo);
+  }
+
+  /** Mês: um resumo por dia. Tocar no dia abre os horários dele. */
+  function tabelaMes(dias) {
+    const linhas = [];
+    for (const d of dias) {
+      const coluna = diaDaSemana(d.data) - 1;
+      if (!linhas.length || !coluna) linhas.push(Array(6).fill(null));
+      linhas.at(-1)[coluna] = d;
+    }
+    return el('table', {},
+      el('thead', {}, el('tr', {}, ...DIAS.slice(1).map((n) => el('th', { scope: 'col' }, n.slice(0, 3), el('span', { class: 'resto' }, n.slice(3)))))),
+      el('tbody', {}, ...linhas.map((l) => el('tr', {}, ...l.map((d) => (d ? diaDoMes(d) : el('td', { class: 'fora' })))))));
+  }
+
+  function diaDoMes(d) {
+    const numero = el('span', { class: 'numero' }, String(+d.data.slice(8)));
+    const classe = d.data === hoje() ? ' hoje' : '';
+    if (!d.semestre || d.data < hoje()) return el('td', { class: 'fora' + classe }, el('div', { class: 'dia' }, numero));
+    const livres = estado.agenda.periodos.filter((p) => livre(d, p)).length;
+    const escolhidos = [...estado.escolha.values()].filter((e) => e.data === d.data).length;
+    const situacao = livres ? `${livres} ${livres === 1 ? 'livre' : 'livres'}` : d.ocupacoes.some((o) => o.tipo === 'bloqueio') ? 'Fechado' : 'Cheio';
+    const ordem = estado.agenda.periodos.map((p) => p.id);
+    const eventos = d.ocupacoes.slice().sort((a, b) => ordem.indexOf(a.periodos[0]) - ordem.indexOf(b.periodos[0]));
+    const mostrar = eventos.length > 3 ? 2 : 3;
+    return el('td', { class: classe }, el('button', {
+      type: 'button', class: 'dia',
+      'aria-label': `${nomeDia(d.data)}, ${curta(d.data)}: ${situacao}${escolhidos ? `, ${escolhidos} escolhidos` : ''}. ${eventos.map((o) => o.titulo).join(', ')}`,
+      onclick: () => irPara(d.data, 'dia'),
+    }, el('span', { class: 'dia-topo' }, numero, el('span', { class: livres ? 'livres' : 'livres cheio' }, situacao)),
+    escolhidos ? el('span', { class: 'evento escolhido' }, `✓ ${escolhidos}`, el('span', { class: 'resto' }, escolhidos === 1 ? ' escolhido' : ' escolhidos')) : null,
+    ...eventos.slice(0, mostrar).map((o) => el('span', { class: `evento ${tipoDe(o)}` },
+      o.tipo === 'bloqueio' ? '' : `${periodo(o.periodos[0]).inicio} `, el('span', { class: 'resto' }, o.titulo))),
+    eventos.length > mostrar ? el('span', { class: 'mais' }, `+${eventos.length - mostrar}`) : null));
   }
 
   const ocupacaoEm = (dia, p) => dia.ocupacoes.find((o) => o.periodos.some((id) => sobrepoe(periodo(id), p)));
 
-  function celula(dia, p, anterior, i, visivel) {
+  const tipoDe = (o) => (estado.minhas.some((m) => m.id === o.id) ? 'minha' : o.tipo);
+  const livre = (dia, p) => dia.semestre && `${dia.data} ${p.inicio}` > agora() && !ocupacaoEm(dia, p);
+
+  function celula(dia, p, anterior) {
     const o = ocupacaoEm(dia, p);
-    const td = (classe, ...f) => el('td', { 'data-dia': String(i), class: `${classe} ${visivel}` }, ...f);
-    const onde = `${DIAS[i + 1]}, ${curta(dia.data)}, ${p.inicio}`;
+    const td = (classe, ...f) => el('td', { class: classe }, ...f);
+    const onde = `${nomeDia(dia.data)}, ${curta(dia.data)}, ${p.inicio}`;
     if (o) {
-      const minha = estado.minhas.some((m) => m.id === o.id);
-      const tipo = minha ? 'minha' : o.tipo;
+      const tipo = tipoDe(o);
       const segue = anterior && ocupacaoEm(dia, anterior) === o;
       const texto = segue ? [] : [o.titulo, o.professor && el('small', {}, o.professor)];
-      if (o.tipo === 'reserva' && (minha || estado.pessoa?.coordenador)) {
+      if (o.tipo === 'reserva' && (tipo === 'minha' || estado.pessoa?.coordenador)) {
         return td(tipo + (segue ? ' segue' : ''), el('button', {
           type: 'button', class: 'ocupada', 'aria-label': `${onde}: ${o.titulo}, ${o.professor}. Ver reserva`,
           onclick: () => janelaReserva(dia.data, o),
@@ -216,7 +317,7 @@
       }
       return td(tipo + (segue ? ' segue' : ''), el('div', { class: 'ocupada', title: o.titulo }, ...texto));
     }
-    if (!dia.semestre || `${dia.data} ${p.inicio}` <= agora()) return td('fora');
+    if (!livre(dia, p)) return td('fora');
     const chave = `${dia.data}|${p.id}`;
     return td('', el('button', {
       type: 'button', class: 'vaga', 'aria-pressed': String(estado.escolha.has(chave)), 'aria-label': `Reservar ${onde}`,
@@ -245,7 +346,7 @@
   }
 
   const EXPLICACAO = {
-    datas: 'Toque em todos os horários que quiser. Você pode mudar de dia e de semana e continuar escolhendo. No fim, toque em Continuar.',
+    datas: 'Toque em todos os horários que quiser. Você pode mudar de dia, de semana ou de mês e continuar escolhendo. No fim, toque em Continuar.',
     semanal: 'Toque nos horários da sua aula em uma semana só. O sistema repete toda semana até o fim do semestre, ou até o dia que você escolher, e pula os feriados.',
   };
 
@@ -441,13 +542,13 @@
   $('fechar').addEventListener('click', fechar);
   $('limpar').addEventListener('click', limparEscolha);
   $('continuar').addEventListener('click', janelaReservar);
-  $('anterior').addEventListener('click', () => estado.agenda && irPara(somar(estado.semana, -7)));
-  $('proxima').addEventListener('click', () => estado.agenda && irPara(somar(estado.semana, 7)));
-  $('ir-data').addEventListener('change', (e) => {
-    if (!e.target.value || !estado.agenda) return;
-    estado.visivel = Math.min((diaDaSemana(e.target.value) + 6) % 7, 5);
-    irPara(segundaDe(e.target.value));
-  });
+  $('anterior').addEventListener('click', () => andar(-1));
+  $('proxima').addEventListener('click', () => andar(1));
+  $('ir-data').addEventListener('change', (e) => { if (e.target.value && estado.agenda) irPara(e.target.value); });
+  document.querySelectorAll('[data-visao]').forEach((b) => b.addEventListener('click', () => escolherVisao(b.dataset.visao)));
+  // No celular a agenda abre no dia; no computador, na semana. Depois vale a última visão escolhida.
+  const visaoGuardada = localStorage.getItem('labcde-visao');
+  estado.visao = visaoGuardada in TITULOS ? visaoGuardada : matchMedia('(max-width: 760px)').matches ? 'dia' : 'semana';
   document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => escolherModo(b.dataset.modo)));
   escolherModo('datas');
 

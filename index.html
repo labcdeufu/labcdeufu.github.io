@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23143a52'/%3E%3Cpath d='M3 12V9h2v3zm4 0V6h2v6zm4 0V3h2v9z' fill='%23f2b43c'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=4">
+  <link rel="stylesheet" href="css/estilo.css?v=5">
 </head>
 <body>
   <a class="pular" href="#agenda">Ir para a agenda</a>
@@ -30,7 +30,7 @@
       <p>Reserve o laboratório para um dia, para vários dias ou para o semestre inteiro.</p>
     </section>
 
-    <section class="largura" aria-label="Agenda da semana">
+    <section class="largura" aria-label="Agenda">
       <h2 class="pergunta">Como você quer reservar?</h2>
       <div class="modos">
         <button type="button" data-modo="datas"><strong>Um ou mais dias</strong><span>Uma aula, uma prova, um minicurso</span></button>
@@ -40,8 +40,11 @@
       <div class="barra">
         <div class="navega">
           <button type="button" id="anterior" aria-label="Semana anterior">←</button>
-          <h2 id="titulo-semana" aria-live="polite">Agenda da semana</h2>
+          <h2 id="titulo-agenda" aria-live="polite">Agenda</h2>
           <button type="button" id="proxima" aria-label="Próxima semana">→</button>
+        </div>
+        <div class="visoes" role="group" aria-label="Ver a agenda por">
+          <button type="button" data-visao="dia">Dia</button><button type="button" data-visao="semana">Semana</button><button type="button" data-visao="mes">Mês</button>
         </div>
         <label class="ir">Ir para a data <input type="date" id="ir-data"></label>
       </div>
@@ -49,9 +52,10 @@
         <li class="l-livre">Livre</li><li class="l-aula">Aula do semestre</li>
         <li class="l-reserva">Reserva</li><li class="l-minha">Sua reserva</li><li class="l-bloqueio">Fechado</li>
       </ul>
-      <div class="abas-dias" id="abas-dias" role="group" aria-label="Dia da semana"></div>
+      <div class="abas-dias" id="abas-dias" role="group" aria-label="Dia da semana" hidden></div>
+      <p id="dica-mes" hidden>Toque em um dia para ver os horários e reservar.</p>
       <p id="atualizando" class="atualizando" role="status" hidden>Atualizando a agenda…</p>
-      <div id="fora-periodo" class="aviso" hidden>Esta semana está fora do período letivo. Não há reservas.</div>
+      <div id="fora-periodo" class="aviso" hidden></div>
       <div id="aviso-agenda" class="aviso" role="status" hidden></div>
       <div id="grade" class="grade-caixa"><p class="carregar" role="status">Carregando a agenda…</p></div>
     </section>
@@ -100,7 +104,7 @@
   </dialog>
 
   <noscript><p class="aviso">A agenda precisa de JavaScript para funcionar.</p></noscript>
-  <script src="js/config.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/config.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
