@@ -1,4 +1,4 @@
-# LabCDE
+# LabCD&E
 
 Site e sistema de reservas do Laboratório de Ciência de Dados e Estatística (IME/UFU).
 
@@ -47,3 +47,24 @@ node ferramentas/gerar-demo.mjs demo.html
 ```
 
 O segundo comando gera uma demonstração em um único arquivo, sem gravar nem enviar nada.
+
+## Identidade visual
+
+O símbolo é uma simulação de Monte Carlo: pontos sorteados em um quadrado, e a proporção dos que caem dentro do quarto de círculo estima π (11 de 14 pontos, 4 × 11/14 = 22/7 ≈ 3,14). A abertura do site roda a mesma simulação ao vivo (`js/simulacao.js`).
+
+| Cor | Código | Uso |
+| --- | --- | --- |
+| Azul ultramar | `#2B3FE0` | Cor principal, ações e horários livres |
+| Noite | `#0E1330` | Texto e fundos escuros |
+| Ipê | `#FFC629` | Destaque (os pontos de fora) |
+| Papel | `#F6F5F1` | Fundo do site |
+
+As fontes são Lexend (títulos), Inter (texto) e JetBrains Mono (horários e números), carregadas do Google Fonts.
+
+Os arquivos da marca ficam em `img/` e são gerados por código:
+
+```
+node ferramentas/gerar-marca.mjs
+```
+
+O "&" do logotipo vem da fonte Montserrat (licença SIL Open Font). As outras letras são desenhadas pelo próprio gerador.
