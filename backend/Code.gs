@@ -36,6 +36,9 @@ const PERIODOS = [
   { id: 'N5', turno: 'Noite', inicio: '21:40', fim: '22:30' },
 ];
 
+/** Quanto dura o acesso em um aparelho que a pessoa marcou como seu. */
+const DIAS_CONECTADO = 120;
+
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 /** Abas da planilha e conteúdo inicial (calendário: Resolução CONGRAD nº 158/2025). */
@@ -263,18 +266,41 @@ function entrar_(p) {
   const pessoa = buscarPessoa_(email);
   if (!pessoa) falha_('Este e-mail não está cadastrado.');
   const token = Utilities.getUuid() + Utilities.getUuid();
-  CacheService.getScriptCache().put('sessao:' + hash_(token), email, 21600);
+  const chave = 'sessao:' + hash_(token);
+  if (p.lembrar) {
+    comTrava_(function () {
+      limparSessoes_();
+      const vence = Date.now() + DIAS_CONECTADO * 86400000;
+      PropertiesService.getScriptProperties().setProperty(chave, JSON.stringify({ email: email, vence: vence }));
+    });
+  } else {
+    CacheService.getScriptCache().put(chave, email, 21600);
+  }
   return { token: token, pessoa: publica_(pessoa) };
 }
 
+/** Apaga acessos vencidos para não encher o armazenamento do script. */
+function limparSessoes_() {
+  const props = PropertiesService.getScriptProperties();
+  const todas = props.getProperties();
+  Object.keys(todas).forEach(function (chave) {
+    if (chave.indexOf('sessao:') === 0 && JSON.parse(todas[chave]).vence < Date.now()) props.deleteProperty(chave);
+  });
+}
+
 function sair_(p) {
-  CacheService.getScriptCache().remove('sessao:' + hash_(String(p.token || '')));
+  const chave = 'sessao:' + hash_(String(p.token || ''));
+  CacheService.getScriptCache().remove(chave);
+  PropertiesService.getScriptProperties().deleteProperty(chave);
   return {};
 }
 
 function pessoaDoToken_(token) {
-  const email = CacheService.getScriptCache().get('sessao:' + hash_(String(token || '')));
-  return email ? buscarPessoa_(email) : null;
+  const chave = 'sessao:' + hash_(String(token || ''));
+  const email = CacheService.getScriptCache().get(chave);
+  if (email) return buscarPessoa_(email);
+  const guardada = JSON.parse(PropertiesService.getScriptProperties().getProperty(chave) || 'null');
+  return guardada && guardada.vence > Date.now() ? buscarPessoa_(guardada.email) : null;
 }
 
 function exigirPessoa_(p) {

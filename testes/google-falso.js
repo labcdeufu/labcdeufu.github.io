@@ -5,6 +5,7 @@
     const agora = opcoes.agora || (() => new Date());
     const emails = [];
     const cache = new Map();
+    const props = new Map();
     const abas = new Map();
     let travado = false;
 
@@ -35,6 +36,7 @@
     };
     class DataFalsa extends Date {
       constructor(...a) { if (a.length) super(...a); else super(agora().getTime()); }
+      static now() { return agora().getTime(); }
     }
     // Resumo simples: suficiente para a imitação, não para produção.
     const resumo = (s) => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h + ':' + s.length; };
@@ -44,6 +46,12 @@
       globais: {
         Date: DataFalsa,
         SpreadsheetApp: { getActiveSpreadsheet: () => planilha, flush() {} },
+        PropertiesService: {
+          getScriptProperties: () => ({
+            getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v),
+            deleteProperty: (k) => props.delete(k), getProperties: () => Object.fromEntries(props),
+          }),
+        },
         CacheService: {
           getScriptCache: () => ({
             get(k) { const x = cache.get(k); return x && x.ate > agora().getTime() ? x.v : null; },

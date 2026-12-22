@@ -38,7 +38,7 @@ nav a:hover { text-decoration: underline; text-underline-offset: .3em; }
 .navega { display: flex; align-items: center; gap: .4rem; }
 .navega button { width: 2.6rem; height: 2.6rem; border: 1px solid var(--linha); background: #fff; border-radius: 6px; }
 .navega button:hover { border-color: var(--azul); }
-.navega h2 { margin-left: .5rem; }
+.navega h2 { min-width: 17rem; text-align: center; }
 .ir { color: var(--suave); }
 input, textarea { border: 1px solid #93a4ad; border-radius: 6px; padding: .5rem .65rem; background: #fff; font-weight: 400; }
 .legenda { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; padding: 0; margin: .9rem 0; font-size: .875rem; color: var(--suave); }
@@ -62,10 +62,9 @@ tr.turno th { background: var(--fundo); text-align: left; font-size: .875rem; pa
 td { height: 2.5rem; vertical-align: top; }
 .vaga, .ocupada { display: block; width: 100%; height: 100%; min-height: 2.5rem; border: 0; padding: .35rem .5rem; text-align: left; font-size: .84rem; line-height: 1.25; background: transparent; overflow-wrap: anywhere; }
 .vaga:hover { background: var(--verde-claro); }
-.vaga::before { content: "+"; opacity: 0; color: var(--verde); font-weight: 700; }
-.vaga:hover::before, .vaga:focus-visible::before { opacity: 1; }
+.vaga::before { content: "Livre"; color: var(--verde); }
 .vaga[aria-pressed="true"] { background: var(--verde); color: #fff; }
-.vaga[aria-pressed="true"]::before { content: "Escolhido"; opacity: 1; color: #fff; font-weight: 600; }
+.vaga[aria-pressed="true"]::before { content: "✓ Escolhido"; color: #fff; font-weight: 600; }
 .ocupada small { display: block; color: var(--suave); font-size: .92em; }
 td.aula { background: var(--azul-claro); }
 td.reserva { background: var(--amarelo-claro); }
@@ -87,7 +86,9 @@ dl { margin: 0; } dt { color: var(--suave); font-size: .9rem; } dd { margin: 0 0
 
 .selecao { position: sticky; bottom: 0; background: #fff; border-top: 2px solid var(--verde); box-shadow: 0 -6px 20px #14242e1f; z-index: 4; }
 .selecao-linha { display: flex; align-items: center; gap: .75rem; padding: .75rem 0; }
-.selecao p { flex: 1; margin: 0; }
+.selecao p { flex: 1; margin: 0; line-height: 1.35; }
+.selecao p strong, .selecao p span { display: block; }
+.selecao p span { color: var(--suave); font-size: .9rem; }
 .forte, .leve, .perigo { border-radius: 6px; padding: .6rem 1.1rem; border: 1px solid transparent; font-weight: 600; }
 .forte { background: var(--verde); color: #fff; } .forte:hover { background: #10523d; }
 .leve { background: #fff; border-color: #93a4ad; } .leve:hover { border-color: var(--tinta); }
@@ -98,11 +99,17 @@ dialog { width: min(33rem, 100% - 1.5rem); max-height: calc(100dvh - 2rem); bord
 dialog::backdrop { background: #14242e8c; }
 .janela-topo { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: .8rem; }
 .fechar { border: 0; background: none; font-size: 1.6rem; line-height: 1; padding: .1rem .4rem; }
-form { display: grid; gap: 1rem; }
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+form label > input:not([type="radio"], [type="checkbox"]) { width: 100%; min-width: 0; }
 form label { display: grid; gap: .3rem; font-weight: 600; }
 form label.linha { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
 form label small { font-weight: 400; color: var(--suave); }
 form p, .texto p { margin: 0; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { font-weight: 600; padding: 0; }
+fieldset label.linha { padding: .35rem 0; }
+input[type="radio"], input[type="checkbox"] { width: 1.3rem; height: 1.3rem; margin: 0; accent-color: var(--verde); }
+.codigo { font-size: 1.6rem; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }
 .texto { display: grid; gap: .9rem; }
 .acoes { display: flex; gap: .6rem; flex-wrap: wrap; }
 .erro { color: var(--erro); font-weight: 600; }
@@ -112,22 +119,54 @@ form p, .texto p { margin: 0; }
 .itens small { display: block; color: var(--suave); }
 .itens button { padding: .3rem .7rem; font-weight: 400; }
 
+/* Celular: um dia por vez, com botões grandes. */
 @media (max-width: 760px) {
+  body { font-size: 1.0625rem; }
   .topo { position: static; }
-  .topo-linha { flex-wrap: wrap; padding: .6rem 0; }
+  .topo-linha { flex-wrap: wrap; padding: .5rem 0; }
   .marca { flex: 1; }
   nav { order: 3; flex-basis: 100%; gap: 1.25rem; }
-  .abertura { padding: 1.6rem 0 1.2rem; }
+  .conta button { min-height: 2.75rem; }
+  .abertura { padding: 1.25rem 0 1rem; }
+  h1 { font-size: 1.45rem; }
+  .abertura p { margin-top: .5rem; font-size: 1.0625rem; }
+  .barra { display: grid; justify-content: stretch; }
+  .navega { justify-content: space-between; }
+  .navega button { width: 3.25rem; height: 3.25rem; font-size: 1.3rem; }
+  .navega h2 { min-width: 0; font-size: 1.1rem; }
+  .ir { display: flex; align-items: center; justify-content: space-between; }
+  .ir input { min-height: 2.9rem; }
+  .legenda { display: none; }
   .duas { grid-template-columns: 1fr; }
-  .abas-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; margin-bottom: .75rem; }
-  .abas-dias button { border: 1px solid var(--linha); background: #fff; border-radius: 6px; padding: .35rem 0; line-height: 1.2; }
+  .abas-dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; margin: .9rem 0; }
+  .abas-dias button { border: 1px solid #93a4ad; background: #fff; border-radius: 8px; min-height: 3.5rem; padding: 0; line-height: 1.25; }
   .abas-dias button small { display: block; color: var(--suave); }
-  .abas-dias button[aria-pressed="true"] { background: var(--azul); color: #fff; }
+  .abas-dias button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 600; }
   .abas-dias button[aria-pressed="true"] small { color: #fff; }
+
   table { table-layout: auto; }
   [data-dia]:not(.visivel) { display: none; }
   [data-dia].visivel { width: 100%; }
-  td, .vaga, .ocupada { height: 2.9rem; min-height: 2.9rem; }
-  .vaga::before { opacity: .6; }
+  th, td { border-width: 1px 0; }
+  tr.turno th { font-size: 1rem; padding: .5rem .25rem; }
+  tbody th.hora { font-size: 1rem; color: var(--tinta); padding: 0 .75rem 0 .25rem; }
+  td { height: 3.5rem; vertical-align: middle; }
+  .vaga, .ocupada { min-height: 3.5rem; font-size: 1rem; padding: .4rem .75rem; }
+  .vaga { display: flex; align-items: center; justify-content: space-between; }
+  .vaga::after { content: "Escolher"; border: 1px solid var(--verde); color: var(--verde); border-radius: 6px; padding: .35rem .8rem; font-weight: 600; background: #fff; }
+  .vaga:hover { background: none; }
+  .vaga[aria-pressed="true"]::after { content: "Tirar"; }
+  div.ocupada:empty::before { content: "Ocupado"; color: var(--suave); }
+  td:not(.segue) > button.ocupada::after { content: "Ver ou cancelar"; display: block; text-decoration: underline; }
+
+  .selecao-linha { flex-wrap: wrap; padding: .6rem 0 max(.75rem, env(safe-area-inset-bottom)); }
+  .selecao p { flex-basis: 100%; }
+  .selecao .forte { flex: 1; }
+  .forte, .leve, .perigo { min-height: 3.1rem; }
+  dialog { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 94dvh; padding: 1.25rem 1rem max(1.25rem, env(safe-area-inset-bottom)); }
+  dialog input:not([type="radio"], [type="checkbox"]) { min-height: 3.1rem; }
+  dialog .acoes > button { flex: 1 1 100%; }
+  .fechar { min-width: 2.75rem; min-height: 2.75rem; }
 }
+@media (max-width: 350px) { .vaga:not([aria-pressed="true"])::before { content: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

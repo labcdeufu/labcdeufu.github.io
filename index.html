@@ -25,17 +25,17 @@
   <main>
     <section class="largura abertura" id="agenda">
       <h1>Laboratório de Ciência de Dados e Estatística</h1>
-      <p>Professores do IME reservam aqui, por horário de aula. Clique nos horários livres e confirme: a reserva entra na agenda na hora.</p>
+      <p>Para reservar, escolha o dia e toque nos horários livres. Depois, toque em <strong>Continuar</strong>.</p>
     </section>
 
     <section class="largura" aria-label="Agenda da semana">
       <div class="barra">
         <div class="navega">
           <button type="button" id="anterior" aria-label="Semana anterior">←</button>
-          <button type="button" id="proxima" aria-label="Próxima semana">→</button>
           <h2 id="titulo-semana" aria-live="polite">Agenda da semana</h2>
+          <button type="button" id="proxima" aria-label="Próxima semana">→</button>
         </div>
-        <label class="ir">Ir para <input type="date" id="ir-data"></label>
+        <label class="ir">Ir para a data <input type="date" id="ir-data"></label>
       </div>
       <ul class="legenda" aria-label="Legenda">
         <li class="l-livre">Livre</li><li class="l-aula">Aula do semestre</li>
@@ -78,7 +78,7 @@
     <div class="largura selecao-linha">
       <p id="selecao-texto" aria-live="polite"></p>
       <button type="button" class="leve" id="limpar">Limpar</button>
-      <button type="button" class="forte" id="continuar">Reservar</button>
+      <button type="button" class="forte" id="continuar">Continuar</button>
     </div>
   </div>
 

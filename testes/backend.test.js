@@ -109,6 +109,23 @@ test('acesso: cadastro, inativo, tentativas, espera e validade', () => {
   assert.equal(s.reservar('x', [{ data: '2027-03-03', periodos: ['M1'] }]).entrar, true);
 });
 
+test('manter conectado dura 120 dias, e sair ou desativar o cadastro encerra', () => {
+  const s = montar();
+  s.api({ acao: 'pedirCodigo', email: 'ana@ufu.br' });
+  const { token } = s.api({ acao: 'entrar', email: 'ana@ufu.br', codigo: s.codigoDe('ana@ufu.br'), lembrar: true });
+  s.em('2027-06-20T10:00:00-03:00');
+  assert.equal(s.api({ acao: 'minhas', token }).ok, true);
+  s.aba('Professores').getRange(3, 4).setValue('não');
+  assert.equal(s.api({ acao: 'minhas', token }).entrar, true);
+  s.aba('Professores').getRange(3, 4).setValue('sim');
+  assert.equal(s.api({ acao: 'minhas', token }).ok, true);
+  s.em('2027-07-01T10:00:00-03:00');
+  assert.equal(s.api({ acao: 'minhas', token }).entrar, true, 'venceu');
+  s.em('2027-06-20T10:00:00-03:00');
+  s.api({ acao: 'sair', token });
+  assert.equal(s.api({ acao: 'minhas', token }).entrar, true);
+});
+
 test('cancelar: só quem reservou ou a coordenação, e o horário volta a ficar livre', () => {
   const s = montar();
   const ana = s.entrar('ana@ufu.br');

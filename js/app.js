@@ -5,7 +5,7 @@
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const estado = {
     semana: null, agenda: null, visivel: 0, escolha: new Map(), pedido: 0,
-    token: sessionStorage.getItem('labcde-token'), pessoa: null,
+    token: localStorage.getItem('labcde-token') || sessionStorage.getItem('labcde-token'), pessoa: null,
   };
 
   /* ---------- Comunicação ---------- */
@@ -30,11 +30,12 @@
     return r;
   }
 
-  function definirSessao(token, pessoa) {
+  function definirSessao(token, pessoa, lembrar) {
     estado.token = token;
     estado.pessoa = pessoa;
-    if (token) sessionStorage.setItem('labcde-token', token);
-    else sessionStorage.removeItem('labcde-token');
+    localStorage.removeItem('labcde-token');
+    sessionStorage.removeItem('labcde-token');
+    if (token) (lembrar ? localStorage : sessionStorage).setItem('labcde-token', token);
     desenharConta();
   }
 
@@ -187,7 +188,9 @@
   function desenharSelecao() {
     const itens = itensEscolhidos();
     $('selecao').hidden = !itens.length;
-    $('selecao-texto').textContent = itens.map(descrever).join('; ');
+    $('selecao-texto').replaceChildren(
+      el('strong', {}, estado.escolha.size === 1 ? '1 horário escolhido' : `${estado.escolha.size} horários escolhidos`),
+      el('span', {}, itens.map(descrever).join('; ')));
   }
 
   function limparEscolha() {
@@ -246,18 +249,26 @@
     abrir('Entrar', formulario('Enviar código', async ({ email }) => {
       await api('pedirCodigo', { email });
       janelaCodigo(email, depois);
-    }, el('p', {}, 'Informe seu e-mail cadastrado. Vamos enviar um código de acesso, sem senha.'),
-    el('label', {}, 'E-mail', el('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, placeholder: 'nome@ufu.br' }))));
+    }, el('p', {}, 'Você não precisa de senha. Digite seu e-mail e vamos enviar um código para ele.'),
+    el('label', {}, 'Seu e-mail', el('input', { name: 'email', type: 'email', autocomplete: 'email', autocapitalize: 'off', required: true, placeholder: 'nome@ufu.br' }))));
   }
 
   function janelaCodigo(email, depois) {
+    const celular = matchMedia('(pointer: coarse)').matches;
+    const lembrar = el('input', { type: 'checkbox', checked: celular });
+    const campo = el('input', {
+      name: 'codigo', class: 'codigo', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', required: true,
+      // Com os seis dígitos, entra sozinho.
+      oninput: () => { if (/^\d{6}$/.test(campo.value)) campo.form.requestSubmit(); },
+    });
     abrir('Digite o código', formulario('Entrar', async ({ codigo }) => {
-      const r = await api('entrar', { email, codigo });
-      definirSessao(r.token, r.pessoa);
+      const r = await api('entrar', { email, codigo, lembrar: lembrar.checked });
+      definirSessao(r.token, r.pessoa, lembrar.checked);
       await carregar(estado.semana);
       if (depois) depois(); else fechar();
-    }, el('p', {}, `Enviamos um código de 6 dígitos para ${email}. Ele vale por 10 minutos.`),
-    el('label', {}, 'Código', el('input', { name: 'codigo', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', required: true }))));
+    }, el('p', {}, `Enviamos um código de 6 números para ${email}. Abra seu e-mail e digite o código aqui. Se não achar, olhe no spam.`),
+    el('label', {}, 'Código', campo),
+    el('label', { class: 'linha' }, lembrar, 'Manter conectado neste aparelho')));
   }
 
   function diasUteisAte(data) {
@@ -273,8 +284,10 @@
     const { antecedencia, semestres } = estado.agenda;
     const semestre = semestres.find((s) => s.inicio <= itens[0].data && itens[0].data <= s.fim);
     const ate = el('input', { name: 'repetirAte', type: 'date', min: itens.at(-1).data, max: semestre?.fim, value: semestre?.fim });
-    const campoAte = el('label', { hidden: true }, 'Repetir até', ate);
-    const repetir = el('input', { type: 'checkbox', name: 'repetir', onchange: () => { campoAte.hidden = !repetir.checked; ate.required = repetir.checked; } });
+    const campoAte = el('label', { hidden: true }, 'Até que dia?', ate);
+    const mudarRepeticao = () => { campoAte.hidden = !repetir.checked; ate.required = repetir.checked; };
+    const umaVez = el('input', { type: 'radio', name: 'repetir', value: 'nao', checked: true, onchange: mudarRepeticao });
+    const repetir = el('input', { type: 'radio', name: 'repetir', value: 'sim', onchange: mudarRepeticao });
     let pular = false;
 
     const f = formulario('Confirmar reserva', async (d) => {
@@ -295,13 +308,16 @@
         throw new Error(`${x.message} ${lista}.`);
       } finally { if (!estado.escolha.size) desenharSelecao(); }
     },
-    el('p', {}, itens.map(descrever).join('; ')),
+    el('ul', { class: 'itens' }, ...itens.map((i) => el('li', {}, descrever(i)))),
     diasUteisAte(itens[0].data) < antecedencia.dias && el('p', { class: 'nota' },
       `Faltam menos de ${antecedencia.dias} dias úteis. Se precisar de instalação de software, fale antes com o técnico.`),
     el('label', {}, 'Disciplina ou atividade', el('input', { name: 'disciplina', required: true, maxlength: '120' })),
-    el('label', {}, 'Número estimado de usuários', el('input', { name: 'usuarios', type: 'number', min: '1', max: '200', required: true })),
-    el('label', {}, el('span', {}, 'Software necessário ', el('small', {}, '(opcional)')), el('input', { name: 'software', maxlength: '300' })),
-    el('label', { class: 'linha' }, repetir, 'Repetir toda semana'), campoAte);
+    el('label', {}, 'Quantas pessoas, mais ou menos?', el('input', { name: 'usuarios', type: 'number', inputmode: 'numeric', min: '1', max: '200', required: true })),
+    el('fieldset', {}, el('legend', {}, 'Quando?'),
+      el('label', { class: 'linha' }, umaVez, itens.length > 1 ? 'Só nestes dias' : 'Só neste dia'),
+      el('label', { class: 'linha' }, repetir, 'Toda semana')),
+    campoAte,
+    el('label', {}, el('span', {}, 'Precisa de algum programa? ', el('small', {}, '(opcional)')), el('input', { name: 'software', maxlength: '300', placeholder: 'Ex.: R, Python' })));
     // Mudou a data final, os conflitos precisam ser conferidos de novo.
     f.addEventListener('change', () => { pular = false; f.querySelector('.forte').textContent = 'Confirmar reserva'; });
     abrir('Reservar o laboratório', f);
@@ -322,7 +338,7 @@
         ? el('ul', { class: 'itens' }, ...reservas.map((r) => el('li', {},
           el('span', {}, r.disciplina, el('small', {}, descrever(r))),
           el('button', { type: 'button', class: 'perigo', onclick: () => janelaCancelar(r, r.disciplina, janelaMinhas) }, 'Cancelar'))))
-        : el('p', {}, 'Você não tem reservas futuras. Para fazer uma, clique nos horários livres da agenda.'));
+        : el('p', {}, 'Você não tem reservas futuras. Para fazer uma, toque nos horários livres da agenda.'));
     } catch (x) {
       if (x.entrar) janelaEntrar(janelaMinhas); else avisar(x.message);
     }
