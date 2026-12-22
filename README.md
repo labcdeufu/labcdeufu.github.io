@@ -24,7 +24,7 @@ Ao mudar o `Code.gs`, cole a nova versão e use **Implantar > Gerenciar implanta
 | Aba | Para que serve |
 | --- | --- |
 | `Professores` | Quem pode reservar: `email`, `nome`, `papel` (`professor` ou `coordenador`), `ativo` (`sim` ou `não`) |
-| `Grade` | Aulas fixas do semestre. Atualize a cada semestre |
+| `Grade` | Opcional. Horários ocupados toda semana sem reserva pelo site |
 | `Semestres` | Início e fim de cada período letivo |
 | `Bloqueios` | Feriados e manutenção. `periodos` vazio fecha o dia todo |
 | `Reposicoes` | Datas que seguem as aulas de outro dia da semana |
