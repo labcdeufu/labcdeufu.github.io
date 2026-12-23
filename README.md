@@ -1,6 +1,6 @@
 # LabCD&E
 
-Site e sistema de reservas do Laboratório de Ciência de Dados e Estatística (IME/UFU).
+Site e sistema de reservas do Laboratório de Ciência de Dados & Estatística (IME/UFU).
 
 - O site é estático e fica no GitHub Pages: https://labcdeufu.github.io/
 - As reservas ficam em uma planilha Google, atendida por um Google Apps Script (`backend/Code.gs`).

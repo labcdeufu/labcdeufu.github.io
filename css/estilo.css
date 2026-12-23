@@ -223,6 +223,10 @@ input[type="radio"], input[type="checkbox"] { width: 1.3rem; height: 1.3rem; mar
 .opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .4rem; }
 form label.opcao { display: flex; align-items: center; gap: .5rem; border: 1.5px solid var(--linha); border-radius: 12px; padding: .7rem .75rem; font-weight: 400; cursor: pointer; }
 form label.opcao:has(:checked) { border-color: var(--azul); background: var(--nevoa-clara); }
+.pontos { margin: 0; padding-left: 1.2rem; display: grid; gap: .4rem; color: var(--grafite); font-size: .95rem; }
+.pontos li::marker { color: var(--azul); }
+.junto { white-space: nowrap; }
+form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem; }
 .codigo { font: 1.6rem var(--mono); letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }
 .texto { display: grid; gap: .9rem; }
 .acoes { display: flex; gap: .6rem; flex-wrap: wrap; }

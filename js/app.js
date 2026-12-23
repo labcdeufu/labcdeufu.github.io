@@ -3,6 +3,8 @@
   const $ = (id) => document.getElementById(id);
   const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  /** Quanto dura o acesso com "Manter conectado". Tem de ser o mesmo número do backend/Code.gs. */
+  const DIAS_CONECTADO = 120;
   const estado = {
     data: null, visao: null, agenda: null, dias: new Map(), escolha: new Map(), pedido: 0, modo: 'datas', atualizada: 0,
     token: localStorage.getItem('labcde-token') || sessionStorage.getItem('labcde-token'), pessoa: null, minhas: [],
@@ -412,7 +414,11 @@
     abrir('Entrar', formulario('Enviar código', async ({ email }) => {
       await api('pedirCodigo', { email });
       janelaCodigo(email, depois);
-    }, el('p', {}, 'Você não precisa de senha. Digite seu e-mail e vamos enviar um código para ele.'),
+    }, el('p', {}, el('strong', {}, 'Acesso só para docentes do IME UFU'), ', com o ', el('span', { class: 'junto' }, 'e-mail @ufu.br'), '.'),
+    el('ul', { class: 'pontos' },
+      el('li', {}, 'Reserve horários, acompanhe suas reservas e cancele as que não for usar.'),
+      el('li', {}, 'Não há senha: enviamos um código de 6 números para o seu ', el('span', { class: 'junto' }, 'e-mail'), '.'),
+      el('li', {}, `Depois de entrar, você pode ficar conectado neste aparelho por ${DIAS_CONECTADO} dias.`)),
     el('label', {}, 'Seu e-mail', el('input', { name: 'email', type: 'email', autocomplete: 'email', autocapitalize: 'off', required: true, placeholder: 'nome@ufu.br' }))));
   }
 
@@ -432,7 +438,8 @@
       if (depois) depois(); else fechar();
     }, el('p', {}, `Enviamos um código de 6 números para ${email}. Abra seu e-mail e digite o código aqui. Se não achar, olhe no spam.`),
     el('label', {}, 'Código', campo),
-    el('label', { class: 'linha' }, lembrar, 'Manter conectado neste aparelho')));
+    el('label', { class: 'linha' }, lembrar, `Manter conectado neste aparelho por ${DIAS_CONECTADO} dias`),
+    el('p', { class: 'dica' }, 'Em computador compartilhado, deixe desmarcado: o acesso termina quando você fecha a página.')));
   }
 
   function diasUteisAte(data) {

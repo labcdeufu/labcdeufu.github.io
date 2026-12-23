@@ -1,5 +1,5 @@
 /**
- * Reservas do Laboratório de Ciência de Dados e Estatística (IME/UFU).
+ * Reservas do Laboratório de Ciência de Dados & Estatística (IME/UFU).
  *
  * Roda no Google Apps Script e guarda tudo em uma planilha Google.
  * Instalação: veja o README.md. Execute configurar() uma única vez.
@@ -12,7 +12,7 @@
  */
 
 const FUSO = 'America/Sao_Paulo';
-const NOME_LAB = 'Laboratório de Ciência de Dados e Estatística';
+const NOME_LAB = 'Laboratório de Ciência de Dados & Estatística';
 /** Quem responde a um e-mail do sistema fala com o laboratório. */
 const EMAIL_LAB = 'lab.cde@ime.ufu.br';
 
