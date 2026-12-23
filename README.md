@@ -23,7 +23,7 @@ Ao mudar o `Code.gs`, cole a nova versão e use **Implantar > Gerenciar implanta
 
 | Aba | Para que serve |
 | --- | --- |
-| `Professores` | Quem pode reservar: `email`, `nome`, `papel` (`professor` ou `coordenador`), `ativo` (`sim` ou `não`). O coordenador também cancela reservas de outras pessoas |
+| `Professores` | Quem pode reservar: `email`, `nome`, `papel` (`professor` ou `coordenador`), `ativo` (`sim` ou `não`). O papel `coordenador` cancela reservas de outras pessoas e reserva sem antecedência mínima: deixe-o só na linha do e-mail do laboratório, nunca na de um docente. A mudança de papel vale na hora |
 | `Grade` | Opcional. Horários ocupados toda semana sem reserva pelo site |
 | `Semestres` | Início e fim de cada período letivo |
 | `Bloqueios` | Feriados e manutenção. `periodos` vazio fecha o dia todo |

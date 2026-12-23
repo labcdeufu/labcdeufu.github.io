@@ -225,6 +225,35 @@ test('antecedência mínima, quando exigida', () => {
   assert.equal(s.reservar(t, [{ data: '2027-03-04', periodos: ['M1'] }]).ok, true);
 });
 
+test('docente não cancela reserva de colega, e tirar o papel de coordenador na planilha vale na hora', () => {
+  const s = montar();
+  s.inserir('Professores', ['carla@exemplo.br', 'Carla', 'coordenador', 'sim']);
+  const ana = s.entrar('ana@ufu.br');
+  const bia = s.entrar('bia@ufu.br');
+  const carla = s.entrar('carla@exemplo.br');
+  s.reservar(ana, [{ data: '2027-03-03', periodos: ['M1'] }], { repetirAte: '2027-03-17' });
+  const daAna = () => s.api({ acao: 'minhas', token: ana }).reservas;
+  const id = daAna()[0].id;
+
+  // Colega sem o papel: nem um dia, nem a série, nem com um id inventado.
+  for (const pedido of [{ id }, { id, serie: true }, { id: id + 'x' }]) {
+    const r = s.api({ acao: 'cancelar', token: bia, ...pedido });
+    assert.equal(r.ok, false);
+  }
+  assert.match(s.api({ acao: 'cancelar', token: bia, id }).erro, /Só quem reservou ou a coordenação/);
+  assert.equal(s.api({ acao: 'minhas', token: bia }).pessoa.coordenador, false);
+
+  // A planilha deixa de dizer "coordenador": a sessão que já estava aberta perde o poder na hora.
+  assert.equal(s.api({ acao: 'minhas', token: carla }).pessoa.coordenador, true);
+  const professores = s.aba('Professores');
+  professores.getRange(professores.getLastRow(), 3).setValue('professor');
+  assert.equal(s.api({ acao: 'cancelar', token: carla, id, serie: true }).ok, false);
+  assert.equal(s.api({ acao: 'minhas', token: carla }).pessoa.coordenador, false);
+
+  assert.equal(daAna().length, 3); // nada foi cancelado
+  assert.equal(s.api({ acao: 'cancelar', token: ana, id }).canceladas, 1); // quem reservou continua podendo
+});
+
 test('instalar cadastra o e-mail do laboratório como coordenação, nunca a conta Google de quem instala', () => {
   const s = montar();
   const linhas = s.aba('Professores').getDataRange().getValues();
