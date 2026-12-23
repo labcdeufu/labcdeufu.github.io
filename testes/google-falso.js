@@ -58,6 +58,29 @@
       getSheetByName: (n) => abas.get(n) || null,
       insertSheet(n) { abas.set(n, criarAba()); return abas.get(n); },
     };
+    // Outras planilhas da conta: o script cria com create() e reabre com openById().
+    // opcoes.semAcesso(id) imita uma planilha apagada ou de outra conta.
+    const arquivos = new Map();
+    function criarArquivo(nome) {
+      const id = 'arquivo-' + (arquivos.size + 1);
+      const lista = [];
+      const novaAba = (n) => {
+        const aba = Object.assign(criarAba(), { nome: n, getName: () => aba.nome, setName(x) { aba.nome = x; return aba; } });
+        lista.push(aba);
+        return aba;
+      };
+      novaAba('Página1');
+      const arquivo = {
+        nome, getId: () => id, getName: () => nome, getUrl: () => 'https://planilhas.exemplo/' + id, setSpreadsheetTimeZone() {},
+        getSheets: () => lista.slice(), getSheetByName: (n) => lista.find((a) => a.nome === n) || null, insertSheet: novaAba,
+      };
+      arquivos.set(id, arquivo);
+      return arquivo;
+    }
+    function abrirArquivo(id) {
+      if (!arquivos.has(id) || (opcoes.semAcesso && opcoes.semAcesso(id))) throw new Error('Sem acesso ao documento ' + id);
+      return arquivos.get(id);
+    }
     class DataFalsa extends Date {
       constructor(...a) { if (a.length) super(...a); else super(agora().getTime()); }
       static now() { return agora().getTime(); }
@@ -66,10 +89,10 @@
     const resumo = (s) => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h + ':' + s.length; };
 
     return {
-      emails, planilha, pedidos, dialogos, menus, propriedades: props,
+      emails, planilha, arquivos, pedidos, dialogos, menus, propriedades: props,
       globais: {
         Date: DataFalsa,
-        SpreadsheetApp: { getActiveSpreadsheet: () => planilha, flush() {}, getUi: () => ui },
+        SpreadsheetApp: { getActiveSpreadsheet: () => planilha, flush() {}, getUi: () => ui, create: criarArquivo, openById: abrirArquivo },
         // Nenhum pedido sai de verdade: opcoes.buscar(url, opcoes) faz o papel do outro servidor.
         UrlFetchApp: {
           fetch(url, o) {
@@ -125,7 +148,7 @@
   raiz.carregarBackend = function (codigo, falso) {
     const nomes = Object.keys(falso.globais);
     const fabrica = new Function(...nomes, codigo +
-      '\nreturn { configurar, doPost, onEdit, menu: { onOpen, conectarEmail, testarEmail, desconectarEmail } };');
+      '\nreturn { configurar, doPost, onEdit, menu: { onOpen, conectarEmail, testarEmail, desconectarEmail, planilhaDeMensagens } };');
     const b = fabrica(...nomes.map((n) => falso.globais[n]));
     b.configurar();
     b.configurar(); // repetir não pode duplicar nada

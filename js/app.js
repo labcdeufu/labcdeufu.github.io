@@ -111,6 +111,7 @@
     for (const [chave, e] of estado.escolha) if (ocupacaoEm(diaDe(e.data), periodo(e.periodo))) estado.escolha.delete(chave);
     desenharGrade();
     desenharSelecao();
+    desenharMensagens();
   }
 
   function guardarAgenda(agenda) {
@@ -543,6 +544,51 @@
         el('button', { type: 'button', class: 'perigo', onclick: cancelar(false) }, 'Cancelar este dia'),
         el('button', { type: 'button', class: 'perigo', onclick: cancelar(true) }, 'Cancelar este e os próximos'),
         el('button', { type: 'button', class: 'leve', onclick: depois }, 'Manter'))));
+  }
+
+  /* ---------- Mensagens ao laboratório ---------- */
+
+  /** O formulário aparece quando o sistema publicado avisa que recebe mensagens. Até lá, a página mostra o e-mail. */
+  function desenharMensagens() {
+    const limites = estado.agenda.mensagens;
+    if (!limites || $('mensagem').dataset.pronto) return;
+    $('mensagem').dataset.pronto = 'sim';
+    $('fale-pontos').hidden = false;
+    $('mensagem').replaceChildren(formularioMensagem(limites));
+  }
+
+  function formularioMensagem(limites) {
+    const opcao = (grupo, valor, texto) => el('label', { class: 'opcao' },
+      el('input', { type: 'radio', name: grupo, value: valor, required: true }), texto);
+    const deNovo = () => {
+      $('mensagem').replaceChildren(formularioMensagem(limites));
+      $('mensagem').querySelector('input').focus();
+    };
+    return formulario('Enviar mensagem', async (d) => {
+      // Sem o token: a mensagem não leva a identidade de quem está conectado.
+      await api('mensagem', { ...d, token: undefined });
+      const pronto = el('div', { class: 'recebida', role: 'status', tabindex: '-1' },
+        el('strong', {}, 'Mensagem enviada'),
+        el('p', {}, 'Obrigado. Ela já está com a coordenação do laboratório.'),
+        el('button', { type: 'button', class: 'leve', onclick: deNovo }, 'Enviar outra mensagem'));
+      $('mensagem').replaceChildren(pronto);
+      pronto.focus();
+    },
+    el('fieldset', {}, el('legend', {}, 'Sobre o que é?'), el('div', { class: 'opcoes tres' },
+      opcao('tipo', 'problema', 'Problema'), opcao('tipo', 'reclamacao', 'Reclamação'), opcao('tipo', 'sugestao', 'Sugestão'))),
+    el('fieldset', {}, el('legend', {}, 'Você é:'), el('div', { class: 'opcoes tres' },
+      opcao('vinculo', 'estudante', 'Estudante'), opcao('vinculo', 'docente', 'Docente'), opcao('vinculo', 'outro', 'Outro'))),
+    el('label', {}, 'Sua mensagem', el('textarea', {
+      name: 'texto', rows: '5', required: true, minlength: String(limites.minimo), maxlength: String(limites.maximo),
+      placeholder: 'Conte o que aconteceu. Se for em um computador, diga qual.',
+    })),
+    el('label', {}, el('span', {}, 'Seu nome ', el('small', {}, '(opcional)')),
+      el('input', { name: 'nome', autocomplete: 'name', maxlength: '80' })),
+    el('label', {}, el('span', {}, 'Seu e-mail ', el('small', {}, '(opcional, para receber resposta)')),
+      el('input', { name: 'email', type: 'email', autocomplete: 'email', autocapitalize: 'off', maxlength: '120' })),
+    // Campo fora da tela: só um robô preenche, e o sistema descarta o que vier com ele.
+    el('div', { class: 'so-robo', 'aria-hidden': 'true' },
+      el('label', {}, 'Deixe este campo em branco', el('input', { name: 'referencia', tabindex: '-1', autocomplete: 'off' }))));
   }
 
   /* ---------- Início ---------- */

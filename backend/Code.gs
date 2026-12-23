@@ -7,8 +7,9 @@
  * Os e-mails saem do endereço do laboratório (Microsoft 365) depois da conexão feita
  * no menu "LabCD&E" da planilha. Sem ela, saem pela conta Google que publicou o script.
  *
- * O script vive dentro da planilha e só tem acesso a ela:
- * @OnlyCurrentDoc
+ * O script vive dentro da planilha de reservas. As mensagens ao laboratório ficam em uma segunda
+ * planilha, criada por ele na conta Google que publica o sistema. Por isso a autorização do Google
+ * fala nas planilhas dessa conta, e não só nesta: o script só abre a de reservas e a de mensagens.
  */
 
 const FUSO = 'America/Sao_Paulo';
@@ -48,6 +49,20 @@ const EMAILS_PARA_CODIGOS = 40;
 const DIAS_CONECTADO = 120;
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+/**
+ * Mensagens ao laboratório: problemas, reclamações e sugestões de estudantes e docentes.
+ * Ficam em uma planilha separada da de reservas. Qualquer pessoa envia, sem entrar. Os tetos valem para todos juntos, porque o Apps Script
+ * não informa de onde vem o pedido; o teto do dia também poupa a cota de e-mails.
+ */
+const MENSAGENS = {
+  tipos: { problema: 'Problema', reclamacao: 'Reclamação', sugestao: 'Sugestão' },
+  vinculos: { estudante: 'Estudante', docente: 'Docente', outro: 'Outro' },
+  colunas: ['recebida_em', 'assunto', 'de', 'mensagem', 'nome', 'email', 'situacao'],
+  minimo: 10, maximo: 2000, porDezMinutos: 5, porDia: 30,
+  /** Planilha à parte, só das mensagens. O endereço dela fica guardado em 'mensagens:planilha'. */
+  arquivo: 'Mensagens do LabCD&E', aba: 'Mensagens',
+};
 
 /** Abas da planilha e conteúdo inicial (calendário: Resolução CONGRAD nº 158/2025). */
 const ABAS = {
@@ -131,7 +146,7 @@ function doPost(e) {
     const p = JSON.parse(e.postData.contents);
     const acoes = {
       agenda: agenda_, pedirCodigo: pedirCodigo_, entrar: entrar_, sair: sair_,
-      reservar: reservar_, minhas: minhas_, cancelar: cancelar_,
+      reservar: reservar_, minhas: minhas_, cancelar: cancelar_, mensagem: mensagem_,
     };
     if (!Object.prototype.hasOwnProperty.call(acoes, p.acao)) falha_('Ação desconhecida.');
     return json_(Object.assign({ ok: true }, acoes[p.acao](p)));
@@ -185,6 +200,8 @@ function agenda_() {
   const resposta = {
     periodos: PERIODOS, semestres: base.semestres, dias: dias,
     antecedencia: { dias: ANTECEDENCIA_DIAS_UTEIS, exigir: EXIGIR_ANTECEDENCIA },
+    // Com isto o site troca o "escreva para o e-mail" pelo formulário de mensagens.
+    mensagens: { minimo: MENSAGENS.minimo, maximo: MENSAGENS.maximo },
   };
   const pacote = compactar_(JSON.stringify(resposta));
   // O cache aceita até 100 KB por item. Dez minutos bastam para refletir edições feitas por fora do Sheets.
@@ -509,6 +526,107 @@ function expandir_(base, itens, ate) {
   return Object.keys(mapa).sort().map(function (d) { return mapa[d]; });
 }
 
+/* ---------- Mensagens ao laboratório ---------- */
+
+/**
+ * Guarda a mensagem na planilha de mensagens e avisa o e-mail do laboratório. Não exige entrar e não
+ * olha a sessão: quem escreve sem nome e sem e-mail fica anônimo, mesmo estando conectado.
+ */
+function mensagem_(p) {
+  const curto = function (v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; };
+  const rotulo = function (grupo, chave) {
+    return typeof chave === 'string' && Object.prototype.hasOwnProperty.call(grupo, chave) ? grupo[chave] : '';
+  };
+  // Campo que ninguém vê na página: só um robô preenche. Ele recebe "ok" e nada é guardado.
+  if (texto_(curto(p.referencia, 50))) return {};
+
+  const assunto = rotulo(MENSAGENS.tipos, p.tipo);
+  const de = rotulo(MENSAGENS.vinculos, p.vinculo);
+  if (!assunto) falha_('Escolha o assunto da mensagem.');
+  if (!de) falha_('Diga se você é estudante, docente ou outro.');
+  if (typeof p.texto === 'string' && p.texto.length > MENSAGENS.maximo * 3) {
+    falha_('A mensagem passa de ' + MENSAGENS.maximo + ' caracteres. Encurte e envie de novo.');
+  }
+  const texto = limparLongo_(curto(p.texto, MENSAGENS.maximo * 3));
+  if (texto.length > MENSAGENS.maximo) {
+    falha_('A mensagem passa de ' + MENSAGENS.maximo + ' caracteres. Encurte e envie de novo.');
+  }
+  if (texto.length < MENSAGENS.minimo || !/\p{L}[\s\S]*\p{L}/u.test(texto)) {
+    falha_('Escreva a mensagem com pelo menos ' + MENSAGENS.minimo + ' caracteres.');
+  }
+  const nome = limpar_(curto(p.nome, 300), 80);
+  const email = normalizarEmail_(curto(p.email, 300));
+  if (email && (email.length > 120 || !/^[a-z0-9][^\s@<>,;"']*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(email))) {
+    falha_('Confira o e-mail: ele parece incompleto. Se preferir, deixe em branco.');
+  }
+
+  const agora = agora_();
+  const endereco = comTrava_(function () {
+    const planilha = planilhaDeMensagens_();
+    contarMensagem_(agora.slice(0, 10));
+    const aba = planilha.getSheetByName(MENSAGENS.aba) || planilha.getSheets()[0];
+    if (aba.getLastRow() === 0) {
+      // Planilha nova, ou esvaziada por alguém: cabeçalho, com as colunas em formato de texto
+      // para o Sheets não reinterpretar datas e fórmulas.
+      aba.getRange(1, 1, aba.getMaxRows(), MENSAGENS.colunas.length).setNumberFormat('@');
+      aba.getRange(1, 1, 1, MENSAGENS.colunas.length).setValues([MENSAGENS.colunas]);
+      aba.setFrozenRows(1);
+    }
+    const linha = [agora, assunto, de, texto, nome, email, 'nova'];
+    if (aba.getLastRow() + 1 > aba.getMaxRows()) aba.insertRowsAfter(aba.getMaxRows(), 1);
+    aba.getRange(aba.getLastRow() + 1, 1, 1, linha.length).setNumberFormat('@').setValues([linha]);
+    SpreadsheetApp.flush();
+    return planilha.getUrl();
+  });
+
+  avisar_(EMAIL_LAB, 'Mensagem pelo site: ' + assunto + ' (' + de + ')',
+    'Chegou uma mensagem pelo site do laboratório.\n\nAssunto: ' + assunto + '\nDe: ' + de +
+    '\nNome: ' + (nome || 'não informado') + '\nE-mail: ' + (email || 'não informado') +
+    '\nRecebida em: ' + dataBr_(agora.slice(0, 10)) + ', ' + agora.slice(11) +
+    '\n\n' + texto + '\n\n--\nA mensagem também está na planilha de mensagens:\n' + endereco +
+    '\nNome e e-mail foram digitados por quem escreveu e não foram conferidos.', []);
+  return {};
+}
+
+/**
+ * Abre a planilha de mensagens. Na primeira mensagem ela ainda não existe e é criada aqui, pelo
+ * próprio sistema: assim pertence à conta Google que o publicou, a única que ele sabe que pode abrir.
+ */
+function planilhaDeMensagens_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('mensagens:planilha');
+  if (id) {
+    try {
+      return SpreadsheetApp.openById(id);
+    } catch (erro) {
+      // Não cria outra sozinho: uma falha passageira do Google espalharia as mensagens em dois arquivos.
+      console.error(erro);
+      falha_('Não foi possível guardar a mensagem agora. Tente de novo em alguns minutos ou escreva para ' + EMAIL_LAB + '.');
+    }
+  }
+  const planilha = SpreadsheetApp.create(MENSAGENS.arquivo);
+  // Guardado logo: se algo falhar daqui em diante, a próxima mensagem não cria um segundo arquivo.
+  props.setProperty('mensagens:planilha', planilha.getId());
+  planilha.setSpreadsheetTimeZone(FUSO);
+  planilha.getSheets()[0].setName(MENSAGENS.aba);
+  return planilha;
+}
+
+/** Conta a mensagem nos dois tetos, o de dez minutos e o do dia, e recusa quando um deles encheu. */
+function contarMensagem_(hoje) {
+  const cache = CacheService.getScriptCache();
+  const props = PropertiesService.getScriptProperties();
+  const janela = JSON.parse(cache.get('mensagens:janela') || 'null') || { n: 0, ate: Date.now() + 600000 };
+  const dia = JSON.parse(props.getProperty('mensagens:dia') || 'null');
+  const noDia = dia && dia.dia === hoje ? dia.n : 0;
+  if (janela.n >= MENSAGENS.porDezMinutos || noDia >= MENSAGENS.porDia) {
+    falha_('Recebemos muitas mensagens em pouco tempo. Tente de novo mais tarde ou escreva para ' + EMAIL_LAB + '.');
+  }
+  janela.n++;
+  cache.put('mensagens:janela', JSON.stringify(janela), Math.max(1, Math.ceil((janela.ate - Date.now()) / 1000)));
+  props.setProperty('mensagens:dia', JSON.stringify({ dia: hoje, n: noDia + 1 }));
+}
+
 /* ---------- Planilha ---------- */
 
 function aba_(nome) {
@@ -699,7 +817,7 @@ function avisarQueda_(motivo) {
   } catch (erro) { console.error(erro); }
 }
 
-/* ---------- Menu da planilha: conexão com o e-mail do laboratório ---------- */
+/* ---------- Menu da planilha: e-mail do laboratório e planilha de mensagens ---------- */
 
 const TITULO_EMAIL = 'E-mail do laboratório';
 
@@ -708,7 +826,33 @@ function onOpen() {
     .addItem('Conectar o e-mail do laboratório', 'conectarEmail')
     .addItem('Enviar um e-mail de teste', 'testarEmail')
     .addItem('Desconectar o e-mail do laboratório', 'desconectarEmail')
+    .addItem('Abrir a planilha de mensagens', 'planilhaDeMensagens')
     .addToUi();
+}
+
+/** Mostra onde estão as mensagens enviadas pelo site. Se a planilha sumiu, libera o sistema para criar outra. */
+function planilhaDeMensagens() {
+  const ui = SpreadsheetApp.getUi();
+  const titulo = 'Mensagens ao laboratório';
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('mensagens:planilha');
+  if (!id) {
+    ui.alert(titulo, 'Ainda não chegou nenhuma mensagem pelo site. A planilha de mensagens é criada quando chegar ' +
+      'a primeira, na conta Google que publicou o sistema, com o nome "' + MENSAGENS.arquivo + '".', ui.ButtonSet.OK);
+    return;
+  }
+  let endereco = '';
+  try { endereco = SpreadsheetApp.openById(id).getUrl(); } catch (erro) { console.error(erro); }
+  if (endereco) {
+    ui.alert(titulo, 'As mensagens enviadas pelo site ficam nesta planilha:\n\n' + endereco, ui.ButtonSet.OK);
+    return;
+  }
+  const outra = ui.alert(titulo, 'Esta conta não conseguiu abrir a planilha de mensagens. Ela pertence à conta Google que ' +
+    'publicou o sistema: entre com essa conta e tente de novo.\n\nSe a planilha foi apagada de vez, o sistema pode criar ' +
+    'outra, vazia, quando chegar a próxima mensagem. Criar outra?', ui.ButtonSet.YES_NO);
+  if (outra !== ui.Button.YES) return;
+  props.deleteProperty('mensagens:planilha');
+  ui.alert(titulo, 'Combinado. A próxima mensagem enviada pelo site cria uma planilha nova.', ui.ButtonSet.OK);
 }
 
 /**
@@ -900,6 +1044,13 @@ function normalizarEmail_(v) { return texto_(v).toLowerCase(); }
 /** Remove quebras de linha e o início que o Sheets leria como fórmula. */
 function limpar_(v, max) {
   return texto_(v).replace(/\s+/g, ' ').replace(/^[=+\-@'\s]+/, '').slice(0, max);
+}
+
+/** Como limpar_, mas mantém as quebras de linha: para textos longos, escritos em parágrafos. */
+function limparLongo_(v) {
+  return texto_(v).replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n')
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '').replace(/\n{3,}/g, '\n\n')
+    .replace(/^[=+\-@'\s]+/, '').trim();
 }
 
 /** Aceita data do Sheets, AAAA-MM-DD ou DD/MM/AAAA. */

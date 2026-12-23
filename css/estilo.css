@@ -168,7 +168,7 @@ td.hoje .numero { color: var(--azul); }
 /* O laboratório e as normas */
 .faixa { background: #fff; padding: 4.5rem 0; border-block: 1px solid var(--linha); }
 .duas { display: grid; grid-template-columns: 3fr 2fr; gap: 2rem 4rem; align-items: start; }
-.duas h2, .normas h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 600; letter-spacing: -.02em; margin-bottom: 1.1rem; }
+.duas h2, .normas h2, .fale h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 600; letter-spacing: -.02em; margin-bottom: 1.1rem; }
 .duas p { max-width: 60ch; margin: 0 0 1rem; }
 dl { margin: 0; display: grid; gap: .75rem; }
 dl div { background: var(--papel); border-radius: var(--raio); padding: 1.1rem 1.25rem 1.2rem; }
@@ -181,6 +181,23 @@ dd strong { display: block; font: 500 1.08rem/1.35 var(--titulo); color: var(--n
 .normas li { counter-increment: norma; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: 1.2rem 1.25rem 1.3rem; }
 .normas li::before { content: counter(norma, decimal-leading-zero); display: block; margin-bottom: .5rem; font: 500 .78rem var(--mono); letter-spacing: .06em; color: var(--azul); }
 .fonte { color: var(--grafite); font-size: .9rem; margin: 0; }
+
+/* Fale com o laboratório */
+.fale-grade { display: grid; grid-template-columns: 2fr 3fr; gap: 2rem 4rem; align-items: start; }
+.fale-grade > div:first-child p { max-width: 46ch; margin: 0 0 1.1rem; }
+.fale .pontos { margin-bottom: 1.25rem; }
+.caixa-mensagem { background: var(--papel); border-radius: var(--raio); padding: 1.5rem; container-type: inline-size; }
+.caixa-mensagem > p { margin: 0; }
+.caixa-mensagem a { color: var(--azul); text-underline-offset: .2em; }
+.caixa-mensagem .opcao { background: #fff; }
+form label > textarea { display: block; width: 100%; min-width: 0; min-height: 8rem; resize: vertical; }
+.opcoes.tres { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+/* Três lado a lado ou uma embaixo da outra: nunca duas em cima e uma sobrando. */
+@container (max-width: 26.49rem) { .opcoes.tres { grid-template-columns: 1fr; } }
+.so-robo { position: absolute; left: -99rem; }
+.recebida { display: grid; gap: .6rem; justify-items: start; outline: none; }
+.recebida strong { font: 500 1.3rem/1.3 var(--titulo); }
+.recebida p { margin: 0 0 .4rem; }
 .rodape { background: var(--noite); color: #fff; padding: 2.75rem 0; font-size: .92rem; }
 .rodape-linha { display: flex; justify-content: space-between; align-items: center; gap: 1.25rem 3rem; flex-wrap: wrap; }
 .rodape-marca { display: block; height: 2.25rem; width: auto; }
@@ -244,7 +261,8 @@ form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem
   .topo-linha { flex-wrap: wrap; padding: .6rem 0 .35rem; min-height: 0; }
   .marca { flex: 1; }
   .marca svg { height: 1.85rem; }
-  nav { order: 3; flex-basis: 100%; margin-inline: -.75rem; }
+  nav { order: 3; flex-basis: 100%; margin-inline: -.4rem; gap: 0; justify-content: space-between; flex-wrap: wrap; }
+  nav a { padding: .45rem .4rem; font-size: .9rem; }
   .conta button { min-height: 2.75rem; }
   .abertura { margin-top: .75rem; grid-template-columns: 1fr; padding: 1.5rem 1.25rem 1.6rem; border-radius: 22px; }
   .abertura h1 { font-size: 1.7rem; margin-top: .7rem; }
@@ -265,7 +283,10 @@ form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem
   .ir input { min-height: 2.9rem; }
   .legenda { display: none; }
   .faixa, .normas { padding: 3rem 0; }
-  .duas { grid-template-columns: 1fr; }
+  .duas, .fale-grade { grid-template-columns: 1fr; }
+  .caixa-mensagem { padding: 1.1rem; }
+  .caixa-mensagem input:not([type="radio"], [type="checkbox"]) { min-height: 3.1rem; }
+  .caixa-mensagem .acoes > button { flex: 1 1 100%; }
   .normas ol { grid-template-columns: 1fr; }
   .rodape-linha { align-items: start; flex-direction: column; }
   thead th { top: 0; }

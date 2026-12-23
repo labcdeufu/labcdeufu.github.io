@@ -5,12 +5,13 @@ Site e sistema de reservas do Laboratório de Ciência de Dados & Estatística (
 - O site é estático e fica no GitHub Pages: https://labcdeufu.github.io/
 - As reservas ficam em uma planilha Google, atendida por um Google Apps Script (`backend/Code.gs`).
 - Só entra quem estiver na aba `Professores`. O acesso é por código enviado por e-mail, sem senha.
+- Estudantes e docentes escrevem ao laboratório pela seção "Fale com o laboratório". As mensagens ficam em uma segunda planilha, separada da de reservas.
 
 ## Ativar as reservas
 
-1. Crie uma [planilha Google](https://sheets.new) e abra **Extensões > Apps Script**. O script só tem acesso a essa planilha.
+1. Com a conta Google do laboratório, crie uma [planilha Google](https://sheets.new) e abra **Extensões > Apps Script**. Essa é a planilha de reservas. A de mensagens o sistema cria sozinho, mais tarde.
 2. Apague o conteúdo e cole o arquivo `backend/Code.gs`. Salve.
-3. Escolha a função `configurar`, clique em **Executar** e autorize. As abas aparecem na planilha, com o e-mail do laboratório cadastrado como coordenação.
+3. Escolha a função `configurar`, clique em **Executar** e autorize. O Google pede acesso às planilhas da conta, porque o sistema cria e abre a planilha de mensagens; ele só mexe nessa e na de reservas. As abas aparecem na planilha, com o e-mail do laboratório cadastrado como coordenação.
 4. Clique em **Implantar > Nova implantação > App da Web**. Em "Executar como", escolha **Eu**. Em "Quem pode acessar", escolha **Qualquer pessoa**.
 5. Copie o endereço que termina em `/exec` para `js/config.js`.
 6. Na aba `Professores` da planilha, cadastre os professores do IME.
@@ -33,6 +34,28 @@ Ao mudar o `Code.gs`, cole a nova versão e use **Implantar > Gerenciar implanta
 Os períodos são `M1` a `M6`, `T1` a `T6` e `N1` a `N5`, na ordem dos horários de aula. Datas podem ser `AAAA-MM-DD` ou `DD/MM/AAAA`.
 
 O calendário inicial segue a Resolução CONGRAD nº 158/2025 (campus Uberlândia).
+
+## Mensagens ao laboratório
+
+Na seção "Fale com o laboratório", qualquer pessoa envia um problema, uma reclamação ou uma sugestão, sem entrar no site. Nome e e-mail são opcionais. Sem eles a mensagem é anônima, inclusive para quem está conectado: o site não envia a sessão junto.
+
+- As mensagens ficam em uma planilha separada, chamada `Mensagens do LabCD&E`. O sistema cria esse arquivo quando chega a primeira mensagem, no Drive da conta Google que publicou a implantação. Só essa conta abre o arquivo. Para mais alguém ler, compartilhe pelo Drive.
+- Cada mensagem gera um aviso para `lab.cde@ime.ufu.br`, com o texto e o endereço da planilha.
+- As colunas são `recebida_em`, `assunto`, `de`, `mensagem`, `nome`, `email` e `situacao`. A `situacao` começa como `nova` e serve à coordenação: troque por `resolvida`, por exemplo. O sistema não lê essa coluna.
+- Nome e e-mail são digitados por quem escreve e não são conferidos.
+- No menu da planilha de reservas, **LabCD&E > Abrir a planilha de mensagens** mostra o endereço do arquivo.
+- Não apague o arquivo. Na lixeira ele continua recebendo mensagens: restaure-o. Se foi apagado de vez, o mesmo item do menu libera a criação de outro, vazio.
+- O site só mostra o formulário quando o sistema publicado aceita mensagens. Antes disso, mostra o e-mail do laboratório.
+
+### Ativar em um sistema que já está no ar
+
+1. Entre no Google com a conta que publicou o sistema, a do laboratório.
+2. Cole o `backend/Code.gs` no Apps Script e salve. **Ainda não crie a nova versão da implantação.**
+3. Recarregue a planilha de reservas e escolha **LabCD&E > Abrir a planilha de mensagens**. O Google pede uma autorização nova, para ver, editar, criar e excluir as planilhas da conta. Autorize.
+4. Escolha o item de novo. Ele avisa que ainda não chegou nenhuma mensagem.
+5. Agora sim: **Implantar > Gerenciar implantações > Editar > Nova versão**.
+
+A ordem importa. A versão nova precisa da autorização do passo 3; publicada antes disso, o site para de responder até a autorização ser dada.
 
 ## Contato
 
@@ -81,6 +104,8 @@ A ordem importa. A versão nova precisa da autorização do passo 3; publicada a
 
 - Sem a conexão com o Microsoft 365, vale a cota do Google: uma conta comum envia até 100 e-mails por dia; uma conta Workspace, 1.500. Os últimos 40 do dia ficam reservados para os códigos de acesso: as confirmações param antes, e as reservas continuam valendo.
 - A antecedência de três dias úteis gera um aviso, sem impedir a reserva. Para exigir, mude `EXIGIR_ANTECEDENCIA` no `Code.gs`.
+- O site aceita até 5 mensagens ao laboratório a cada 10 minutos e 30 por dia, somando todo mundo (`MENSAGENS` no `Code.gs`). Acima disso, pede para a pessoa escrever para o e-mail do laboratório. Cada mensagem tem de 10 a 2.000 caracteres.
+- Com a cota de e-mails do dia perto do fim, o aviso de mensagem nova não sai. A mensagem fica guardada na planilha do mesmo jeito.
 
 ## Desenvolvimento
 
