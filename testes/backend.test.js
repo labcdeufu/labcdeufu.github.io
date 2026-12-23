@@ -190,7 +190,7 @@ test('cancelar: só quem reservou ou a coordenação, e o horário volta a ficar
   const s = montar();
   const ana = s.entrar('ana@ufu.br');
   const bia = s.entrar('bia@ufu.br');
-  const coord = s.entrar('coordenacao@exemplo.br');
+  const coord = s.entrar('lab.cde@ime.ufu.br');
   s.reservar(ana, [{ data: '2027-03-03', periodos: ['M1'] }], { repetirAte: '2027-03-31' });
   const lista = s.api({ acao: 'minhas', token: ana }).reservas;
   assert.equal(lista.length, 5);
@@ -225,13 +225,43 @@ test('antecedência mínima, quando exigida', () => {
   assert.equal(s.reservar(t, [{ data: '2027-03-04', periodos: ['M1'] }]).ok, true);
 });
 
-test('coordenação com dois e-mails recebe um aviso só, e cota baixa fica para os códigos', () => {
+test('instalar cadastra o e-mail do laboratório como coordenação, nunca a conta Google de quem instala', () => {
   const s = montar();
-  s.inserir('Professores', ['outro@exemplo.br', 'Coordenação do laboratório', 'coordenador', 'sim']);
+  const linhas = s.aba('Professores').getDataRange().getValues();
+  assert.deepEqual(linhas[1], ['lab.cde@ime.ufu.br', 'Coordenação do laboratório', 'coordenador', 'sim']);
+  assert.ok(!JSON.stringify(linhas).includes('coordenacao@exemplo.br')); // a conta de quem instala, no Google simulado
+  assert.equal(s.api({ acao: 'pedirCodigo', email: 'coordenacao@exemplo.br' }).ok, false);
+});
+
+test('a cópia dos avisos vai só para o e-mail do laboratório, seja quem for a coordenação', () => {
+  const s = montar();
+  s.inserir('Professores', ['carla@exemplo.br', 'Carla', 'coordenador', 'sim']);
+  s.inserir('Professores', ['carla.pessoal@exemplo.com', 'Carla', 'coordenador', 'sim']);
+  const ana = s.entrar('ana@ufu.br');
+  const carla = s.entrar('carla@exemplo.br');
+  const lab = s.entrar('lab.cde@ime.ufu.br');
+  s.falso.emails.length = 0;
+
+  const r = s.reservar(ana, [{ data: '2027-03-03', periodos: ['M1'] }]);
+  s.reservar(carla, [{ data: '2027-03-03', periodos: ['M2'] }]); // a própria coordenação reserva
+  s.api({ acao: 'cancelar', token: carla, id: s.api({ acao: 'minhas', token: ana }).reservas[0].id }); // e cancela a de outra pessoa
+  s.reservar(lab, [{ data: '2027-03-03', periodos: ['M3'] }]); // a caixa do laboratório não recebe cópia de si mesma
+  assert.equal(r.ok, true);
+  assert.deepEqual(s.falso.emails.map((m) => [m.subject.split(':')[0], m.to, m.bcc]), [
+    ['Reserva confirmada', 'ana@ufu.br', 'lab.cde@ime.ufu.br'],
+    ['Reserva confirmada', 'carla@exemplo.br', 'lab.cde@ime.ufu.br'],
+    ['Reserva cancelada', 'ana@ufu.br', 'lab.cde@ime.ufu.br'],
+    ['Reserva confirmada', 'lab.cde@ime.ufu.br', undefined],
+  ]);
+  assert.ok(!JSON.stringify(s.falso.emails.map((m) => [m.to, m.bcc])).includes('carla.pessoal'));
+});
+
+test('cota baixa do Google fica para os códigos', () => {
+  const s = montar();
   const t = s.entrar('ana@ufu.br');
   s.falso.emails.length = 0;
   s.reservar(t, [{ data: '2027-03-03', periodos: ['M1'] }]);
-  assert.deepEqual(s.falso.emails.map((m) => [m.to, m.bcc]), [['ana@ufu.br', 'coordenacao@exemplo.br']]);
+  assert.deepEqual(s.falso.emails.map((m) => [m.to, m.bcc]), [['ana@ufu.br', 'lab.cde@ime.ufu.br']]);
   assert.equal(s.falso.emails[0].replyTo, 'lab.cde@ime.ufu.br');
   s.definirCota(40);
   assert.equal(s.reservar(t, [{ data: '2027-03-03', periodos: ['M2'] }]).ok, true);
@@ -339,7 +369,7 @@ test('conectado, códigos e avisos saem do e-mail do laboratório, mesmo com a c
   assert.match(codigo.message.body.content, /Olá, Ana\.\n\nSeu código/);
   assert.equal(codigo.saveToSentItems, false); // o código não fica na pasta de enviados do laboratório
   assert.match(aviso.message.subject, /^Reserva confirmada/);
-  assert.deepEqual(destinos(aviso.message.bccRecipients), ['coordenacao@exemplo.br']);
+  assert.deepEqual(destinos(aviso.message.bccRecipients), ['lab.cde@ime.ufu.br']);
   assert.equal(aviso.saveToSentItems, true);
   assert.equal(s.ms.enviados.length, 2);
   assert.equal(s.falso.emails.length, 0);
@@ -434,7 +464,7 @@ test('se a conexão cair, o código sai pelo Google e o laboratório é avisado 
   s.em('2027-03-01T12:00:00-03:00');
   s.ms.renova = false; // a Microsoft cancelou a autorização
   s.entrar('ana@ufu.br'); // entrar continua funcionando
-  assert.deepEqual(s.falso.emails.map((m) => m.to), ['lab.cde@ime.ufu.br,coordenacao@exemplo.br', 'ana@ufu.br']);
+  assert.deepEqual(s.falso.emails.map((m) => m.to), ['lab.cde@ime.ufu.br', 'ana@ufu.br']);
   assert.match(s.falso.emails[0].body, /Conectar o e-mail do laboratório[\s\S]*Refaça a conexão[\s\S]*AADSTS700082/);
   assert.ok(!/Trace ID/.test(s.falso.emails[0].body));
   assert.equal(s.falso.emails[1].replyTo, 'lab.cde@ime.ufu.br');

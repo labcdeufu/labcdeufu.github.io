@@ -10,7 +10,7 @@ Site e sistema de reservas do Laboratório de Ciência de Dados & Estatística (
 
 1. Crie uma [planilha Google](https://sheets.new) e abra **Extensões > Apps Script**. O script só tem acesso a essa planilha.
 2. Apague o conteúdo e cole o arquivo `backend/Code.gs`. Salve.
-3. Escolha a função `configurar`, clique em **Executar** e autorize. As abas aparecem na planilha.
+3. Escolha a função `configurar`, clique em **Executar** e autorize. As abas aparecem na planilha, com o e-mail do laboratório cadastrado como coordenação.
 4. Clique em **Implantar > Nova implantação > App da Web**. Em "Executar como", escolha **Eu**. Em "Quem pode acessar", escolha **Qualquer pessoa**.
 5. Copie o endereço que termina em `/exec` para `js/config.js`.
 6. Na aba `Professores` da planilha, cadastre os professores do IME.
@@ -23,7 +23,7 @@ Ao mudar o `Code.gs`, cole a nova versão e use **Implantar > Gerenciar implanta
 
 | Aba | Para que serve |
 | --- | --- |
-| `Professores` | Quem pode reservar: `email`, `nome`, `papel` (`professor` ou `coordenador`), `ativo` (`sim` ou `não`) |
+| `Professores` | Quem pode reservar: `email`, `nome`, `papel` (`professor` ou `coordenador`), `ativo` (`sim` ou `não`). O coordenador também cancela reservas de outras pessoas |
 | `Grade` | Opcional. Horários ocupados toda semana sem reserva pelo site |
 | `Semestres` | Início e fim de cada período letivo |
 | `Bloqueios` | Feriados e manutenção. `periodos` vazio fecha o dia todo |
@@ -37,6 +37,8 @@ O calendário inicial segue a Resolução CONGRAD nº 158/2025 (campus Uberlând
 ## Contato
 
 O e-mail do laboratório é `lab.cde@ime.ufu.br` (`EMAIL_LAB` no `Code.gs`). Ele aparece no site e é o remetente dos e-mails do sistema quando a conta está conectada, como descrito abaixo. Sem a conexão, é o endereço de resposta.
+
+Toda confirmação de reserva e todo cancelamento vão com cópia para esse endereço, e só para ele. O papel `coordenador` na planilha não põe o e-mail da pessoa em cópia, e a instalação nunca cadastra a conta Google de quem instala.
 
 ## E-mails pelo endereço do laboratório
 

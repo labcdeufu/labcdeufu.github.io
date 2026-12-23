@@ -99,7 +99,7 @@ const ABAS = {
 
 /* ---------- Instalação ---------- */
 
-/** Execute uma vez no editor. Cria as abas e cadastra você como coordenação. */
+/** Execute uma vez no editor. Cria as abas e cadastra o e-mail do laboratório como coordenação. */
 function configurar() {
   const planilha = SpreadsheetApp.getActiveSpreadsheet();
   planilha.setSpreadsheetTimeZone(FUSO);
@@ -111,7 +111,8 @@ function configurar() {
     aba.getRange(1, 1, aba.getMaxRows(), def.colunas.length).setNumberFormat('@');
     let linhas = def.inicial;
     if (nome === 'Professores') {
-      linhas = [[Session.getEffectiveUser().getEmail(), 'Coordenação do laboratório', 'coordenador', 'sim']];
+      // Nunca a conta Google de quem instala: o que é do laboratório fica nos e-mails do laboratório.
+      linhas = [[EMAIL_LAB, 'Coordenação do laboratório', 'coordenador', 'sim']];
     }
     aba.getRange(1, 1, linhas.length + 1, def.colunas.length).setValues([def.colunas].concat(linhas));
     aba.setFrozenRows(1);
@@ -412,12 +413,12 @@ function reservar_(p) {
   });
 
   const lista = resultado.criadas.map(function (r) { return '  ' + descreverHorario_(r); }).join('\n');
-  // Um só envio, com cópia para a coordenação, responde mais rápido que dois.
+  // Um só envio, com cópia para o laboratório, responde mais rápido que dois.
   avisar_(pessoa.email, 'Reserva confirmada: ' + disciplina + ' (' + pessoa.nome + ')',
     'O laboratório está reservado.\n\nProfessor(a): ' + pessoa.nome +
     '\n' + (tipo === 'atividade' ? 'Atividade: ' : 'Disciplina: ') + disciplina +
     '\nPessoas: ' + usuarios + (software ? '\nPrograma: ' + software : '') +
-    '\n\n' + lista + '\n\nPara cancelar, abra "Minhas reservas" no site.', coordenacao_(pessoa));
+    '\n\n' + lista + '\n\nPara cancelar, abra "Minhas reservas" no site.', copia_(pessoa.email));
   return {
     criadas: resultado.criadas.map(function (r) { return { data: r.data, periodos: r.periodos }; }),
     pulados: resultado.pulados,
@@ -470,7 +471,7 @@ function cancelar_(p) {
   const texto = canceladas.map(function (r) { return '  ' + descreverHorario_(r); }).join('\n');
   avisar_(dono.email, 'Reserva cancelada: ' + dono.disciplina + ' (' + dono.professor + ')',
     (dono.email === pessoa.email ? dono.professor + ' cancelou' : 'A coordenação cancelou') +
-    ' estes horários de ' + dono.disciplina + ':\n\n' + texto, coordenacao_(pessoa));
+    ' estes horários de ' + dono.disciplina + ':\n\n' + texto, copia_(dono.email));
   return { canceladas: canceladas.length, agenda: agenda_(), minhas: dadosDaPessoa_(pessoa) };
 }
 
@@ -689,7 +690,7 @@ function avisarQueda_(motivo) {
     if (props.getProperty('ms:avisado') === hoje) return;
     props.setProperty('ms:avisado', hoje);
     MailApp.sendEmail({
-      to: [EMAIL_LAB].concat(coordenacao_({ nome: '' })).join(','), name: NOME_LAB,
+      to: EMAIL_LAB, name: NOME_LAB,
       subject: 'O sistema de reservas não conseguiu enviar pelo e-mail do laboratório',
       body: 'Os e-mails do sistema estão saindo pela conta Google que publicou o sistema, até a conexão ser refeita. ' +
         'As reservas continuam funcionando.\n\nPara refazer: abra a planilha de reservas e use o menu ' +
@@ -860,16 +861,12 @@ function avisar_(para, assunto, corpo, copia) {
   try { enviar_(para, assunto, corpo, copia, false); } catch (erro) { console.error(erro); }
 }
 
-/** E-mails da coordenação, um por pessoa, sem quem fez a ação. */
-function coordenacao_(autor) {
-  const nomes = [autor.nome];
-  return ler_('Professores').filter(function (l) {
-    const nome = texto_(l.nome);
-    if (texto_(l.papel).toLowerCase() !== 'coordenador' || texto_(l.ativo).toLowerCase() !== 'sim') return false;
-    if (nomes.indexOf(nome) >= 0) return false;
-    nomes.push(nome);
-    return true;
-  }).map(function (l) { return normalizarEmail_(l.email); });
+/**
+ * Quem recebe cópia dos avisos de reserva e de cancelamento: a caixa do laboratório, e só ela.
+ * O papel "coordenador" na planilha dá poder de cancelar, mas não põe o e-mail da pessoa em cópia.
+ */
+function copia_(para) {
+  return normalizarEmail_(para) === EMAIL_LAB ? [] : [EMAIL_LAB];
 }
 
 function periodo_(id) { return PERIODOS.filter(function (x) { return x.id === id; })[0]; }
