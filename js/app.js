@@ -436,7 +436,8 @@
       usarPessoa(r);
       desenharGrade();
       if (depois) depois(); else fechar();
-    }, el('p', {}, `Enviamos um código de 6 números para ${email}. Abra seu e-mail e digite o código aqui. Se não achar, olhe no spam.`),
+    }, el('p', {}, `Enviamos um código de 6 números para ${email}. Abra seu e-mail e digite o código aqui. Se não achar, olhe na pasta `,
+      el('strong', {}, el('span', { class: 'junto' }, 'Lixo Eletrônico'), ' ', el('span', { class: 'junto' }, '(Spam/Junk Email)')), '.'),
     el('label', {}, 'Código', campo),
     el('label', { class: 'linha' }, lembrar, `Manter conectado neste aparelho por ${DIAS_CONECTADO} dias`),
     el('p', { class: 'dica' }, 'Em computador compartilhado, deixe desmarcado: o acesso termina quando você fecha a página.')));
