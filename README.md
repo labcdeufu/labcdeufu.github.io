@@ -42,6 +42,8 @@ O e-mail do laboratório é `lab.cde@ime.ufu.br` (`EMAIL_LAB` no `Code.gs`). Ele
 
 O e-mail da UFU é do Microsoft 365, e o Google não pode enviar em nome dele. Por isso o `Code.gs` envia os códigos de acesso e os avisos de reserva pelo Microsoft Graph, com a conta do laboratório conectada uma única vez. Sem a conexão, ou se ela cair, os e-mails saem pela conta Google que publicou o script, e a coordenação recebe um aviso por dia até refazer a conexão.
 
+Os e-mails que saem pela conta Google terminam com um aviso de que a mensagem é automática e de que o contato é `lab.cde@ime.ufu.br` (`RODAPE_GOOGLE` no `Code.gs`). O botão de responder já leva para esse endereço.
+
 ### 1. Registrar o aplicativo na Microsoft
 
 Entre com `lab.cde@ime.ufu.br` no [Centro de administração do Microsoft Entra](https://entra.microsoft.com). Os nomes abaixo podem variar um pouco conforme a versão do portal.

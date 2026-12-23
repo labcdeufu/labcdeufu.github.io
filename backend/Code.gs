@@ -577,11 +577,18 @@ const MICROSOFT = {
   escopo: 'openid profile offline_access https://graph.microsoft.com/Mail.Send',
 };
 
+/**
+ * Fim dos e-mails que saem pela conta Google. A caixa dessa conta não é lida, então o aviso
+ * manda escrever para EMAIL_LAB (o botão "Responder" já leva para lá, pelo replyTo).
+ */
+const RODAPE_GOOGLE = '\n\n--\nEsta é uma mensagem automática do sistema de reservas do LabCD&E.\n' +
+  'O endereço que a enviou não é lido. Para falar com o laboratório, escreva para ' + EMAIL_LAB + '.';
+
 /** "essencial" é o código de acesso: sai mesmo com a cota do Google no fim e não fica nos Enviados. */
 function enviar_(para, assunto, corpo, copia, essencial) {
   if (enviarPeloLaboratorio_(para, assunto, corpo, copia, !essencial)) return;
   if (!essencial && MailApp.getRemainingDailyQuota() <= EMAILS_PARA_CODIGOS) return;
-  const mensagem = { to: para, name: NOME_LAB, replyTo: EMAIL_LAB, subject: assunto, body: corpo };
+  const mensagem = { to: para, name: NOME_LAB, replyTo: EMAIL_LAB, subject: assunto, body: corpo + RODAPE_GOOGLE };
   if (copia.length) mensagem.bcc = copia.join(',');
   MailApp.sendEmail(mensagem);
 }

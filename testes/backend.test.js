@@ -276,6 +276,26 @@ test('sem conexão, tudo sai pelo Google e nada é pedido à Microsoft', () => {
   assert.match(s.janelas.at(-1), /não está conectado/);
 });
 
+test('pelo Google, cada e-mail termina dizendo que é automático e para onde escrever', () => {
+  const s = montar();
+  s.reservar(s.entrar('ana@ufu.br'), [{ data: '2027-03-02', periodos: ['M1'] }]);
+  const [codigo, aviso] = s.falso.emails;
+  assert.match(codigo.body, /^Olá, Ana\.\n\nSeu código/);
+  assert.match(aviso.body, /^O laboratório está reservado\./);
+  for (const m of [codigo, aviso]) {
+    assert.equal(m.replyTo, 'lab.cde@ime.ufu.br');
+    assert.match(m.body, /\n\n--\nEsta é uma mensagem automática[^\n]*\nO endereço que a enviou não é lido\. Para falar com o laboratório, escreva para lab\.cde@ime\.ufu\.br\.$/);
+  }
+});
+
+test('pelo e-mail do laboratório, o aviso de mensagem automática não aparece', () => {
+  const s = montar();
+  s.conectar();
+  s.reservar(s.entrar('ana@ufu.br'), [{ data: '2027-03-02', periodos: ['M1'] }]);
+  assert.equal(s.ms.enviados.length, 2);
+  for (const m of s.ms.enviados) assert.doesNotMatch(m.message.body.content, /mensagem automática|não é lido/);
+});
+
 test('pelo menu da planilha, a coordenação conecta a conta do laboratório', () => {
   const s = montar();
   s.menu.onOpen();
