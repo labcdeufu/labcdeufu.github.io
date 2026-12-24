@@ -176,6 +176,84 @@ dt { font: 500 .7rem var(--mono); letter-spacing: .08em; text-transform: upperca
 dd { margin: 0; color: var(--grafite); }
 dd a { color: var(--azul); text-underline-offset: .2em; }
 dd strong { display: block; font: 500 1.08rem/1.35 var(--titulo); color: var(--noite); }
+/* Mapa da sala: a planta vista de cima, no mesmo azul-noite da abertura. */
+.mapa { margin-top: 4.5rem; padding: clamp(1.5rem, 3.6vw, 2.75rem) clamp(1.25rem, 4.4vw, 3.5rem); background: var(--noite); color: #fff; border-radius: 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); gap: 2rem 3.5rem; align-items: center; }
+.mapa .rotulo { color: #c9cce0; }
+.mapa h2 { margin-top: .9rem; font-size: clamp(1.7rem, 3.2vw, 2.4rem); font-weight: 600; letter-spacing: -.025em; line-height: 1.08; max-width: 13ch; }
+.mapa-texto > p:not(.rotulo) { max-width: 38ch; margin: 1.1rem 0 0; color: #c9cce0; font-size: 1.05rem; }
+.mapa-numeros { list-style: none; display: flex; gap: 2.5rem; flex-wrap: wrap; padding: 0; margin: 2rem 0 0; }
+.mapa-numeros li { display: grid; gap: .45rem; align-content: start; }
+.mapa-numeros strong { font: 600 2.6rem/1 var(--titulo); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.mapa-numeros span { color: #c9cce0; font-size: .92rem; }
+.mapa-legenda { list-style: none; display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; padding: 0; margin: 2rem 0 0; color: #c9cce0; font-size: .92rem; }
+.mapa-legenda li::before { content: ""; display: inline-block; width: .95rem; height: .95rem; margin-right: .5rem; border-radius: 5px; background: #fff; vertical-align: -.14rem; }
+.mapa-legenda .l-manutencao::before { background: var(--ipe); }
+.mapa-texto > p.mapa-provisorio { display: inline-block; margin-top: 1.75rem; padding: .4rem .8rem; border: 1px solid #ffc62980; border-radius: 10px; color: var(--ipe); font-size: .88rem; text-wrap: balance; }
+.mapa-palco { position: relative; }
+.mapa-palco svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sala-piso { fill: #161c44; stroke: #ffffff38; stroke-width: 2; }
+.sala-ponto { fill: #ffffff17; }
+.sala-bancada { fill: #ffffff14; }
+.sala-mesa { fill: #ffc6291f; stroke: #ffc62952; }
+.sala-cadeira { fill: #ffffff21; }
+.sala-divisoria { stroke: #ffffff2e; stroke-width: 1.5; stroke-linecap: round; }
+.sala-janela { stroke: #9fb0ff; stroke-width: 5; stroke-linecap: round; }
+.sala-quadro { stroke: #fff; stroke-width: 5; stroke-linecap: round; }
+.sala-vao { stroke: #161c44; stroke-width: 4; }
+.sala-porta { stroke: #c9cce0; stroke-width: 2.5; stroke-linecap: round; }
+.sala-arco { fill: none; stroke: #ffffff4d; stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+.sala-projetor { fill: #2a3170; stroke: #9fb0ff; stroke-width: 1.5; }
+.sala-lente { fill: #9fb0ff; }
+.sala-rotulo { font: 500 11.5px var(--mono); letter-spacing: .1em; fill: #c9cce0; text-anchor: middle; }
+.pc { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .15s; -webkit-tap-highlight-color: transparent; }
+.pc-caixa { fill: #fff; stroke: transparent; stroke-width: 2.5; transition: fill .15s, stroke .15s; }
+.pc text { font: 500 14.5px var(--mono); fill: var(--noite); text-anchor: middle; pointer-events: none; transition: fill .15s; }
+.pc.manutencao .pc-caixa { fill: var(--ipe); }
+.pc:is(:hover, :focus-visible, .aberto, .realce) { transform: scale(1.1); }
+.pc:is(:hover, :focus-visible, .aberto, .realce) .pc-caixa { fill: var(--azul); stroke: #fff; }
+.pc:is(:hover, :focus-visible, .aberto, .realce) text { fill: #fff; }
+.pc.manutencao:is(:hover, :focus-visible, .aberto, .realce) .pc-caixa { fill: var(--ipe); }
+.pc.manutencao:is(:hover, :focus-visible, .aberto, .realce) text { fill: var(--noite); }
+/* A ficha abre junto do computador: só de passar o mouse ela não pega cliques; fixada com um clique, pega. */
+.ficha { position: absolute; z-index: 3; width: min(18.5rem, 100% - 1rem); display: grid; gap: .8rem; padding: 1rem 1.1rem 1.1rem; background: #fff; color: var(--noite); border-radius: 18px; box-shadow: 0 0 0 1px #0e13301f, 0 18px 50px #04071f99; visibility: hidden; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; }
+.ficha.abaixo { transform: translateY(-6px); }
+.ficha.visivel { visibility: visible; opacity: 1; transform: none; }
+.ficha.fixa { pointer-events: auto; }
+.ficha::after { content: ""; position: absolute; left: var(--seta, 50%); bottom: -6px; width: 14px; height: 14px; margin-left: -7px; background: #fff; border-radius: 3px; transform: rotate(45deg); }
+.ficha.abaixo::after { bottom: auto; top: -6px; }
+.ficha-topo { display: flex; align-items: center; gap: .75rem; }
+.ficha-numero { flex: none; display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding: 0 .5rem; border-radius: 12px; background: var(--azul); color: #fff; font: 500 1.15rem var(--mono); }
+.ficha-numero.parada { background: var(--ipe); color: var(--noite); }
+.ficha-nome { flex: 1; min-width: 0; margin: 0; display: grid; line-height: 1.3; }
+.ficha-nome strong { font: 600 1.02rem/1.3 var(--titulo); }
+.ficha-nome span { font: .8rem var(--mono); color: var(--grafite); overflow-wrap: anywhere; }
+.ficha-homenagem { margin: 0; display: grid; gap: .25rem; font-size: .88rem; line-height: 1.4; }
+.ficha-homenagem span { font: 500 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
+.ficha .fechar { width: 2rem; height: 2rem; font-size: 1.25rem; }
+.ficha-situacao { margin: 0; justify-self: start; padding: .2rem .7rem; border-radius: 999px; background: var(--verde-claro); color: var(--verde); font-size: .85rem; font-weight: 600; }
+.ficha-situacao.parada { justify-self: stretch; padding: .5rem .75rem; border-radius: 10px; background: var(--ipe-claro); color: #5c4300; }
+.ficha-situacao span { display: block; font-weight: 400; color: var(--noite); }
+.ficha-dados { list-style: none; margin: 0; padding: .85rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; border-top: 1px solid var(--linha); }
+.ficha-dados li { display: grid; gap: .15rem; align-content: start; }
+.ficha-dados span { font: 500 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--grafite); }
+.ficha-dados strong { font-size: .93rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ficha-avisar { justify-self: start; text-decoration: none; padding: .45rem 1rem; font-size: .92rem; }
+/* A lista de nomes, na ordem da sala: uma coluna por bancada, o lugar 1 (junto das janelas) no alto. */
+.mapa-nomes { grid-column: 1 / -1; padding-top: 1.75rem; border-top: 1px solid #ffffff24; }
+.mapa-nomes-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; }
+.mapa-nomes h3 { margin: 0; font: 600 1.2rem/1.2 var(--titulo); letter-spacing: -.01em; }
+.mapa-professor { margin: 0; display: flex; align-items: center; gap: .9rem; }
+.mapa-professor > span, .mapa-bancada > p { font: 500 .7rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #c9cce0; }
+.mapa-professor .mapa-nome { width: auto; }
+.mapa-bancadas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem 2rem; margin-top: 1.4rem; }
+.mapa-bancada > p { margin: 0 0 .5rem; }
+.mapa-bancada ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.mapa-nome { display: flex; align-items: center; gap: .65rem; width: calc(100% + .8rem); margin-inline: -.4rem; padding: .3rem .4rem; border: 0; border-radius: 10px; background: none; color: #fff; font-size: .95rem; line-height: 1.25; text-align: left; transition: background .15s; }
+.mapa-nome span { flex: none; display: grid; place-items: center; min-width: 1.9rem; height: 1.65rem; padding: 0 .3rem; border-radius: 7px; background: #ffffff1f; font: 500 .8rem var(--mono); transition: background .15s; }
+.mapa-nome.parada span { background: var(--ipe); color: var(--noite); }
+.mapa-nome:is(:hover, :focus-visible, .ativo) { background: #ffffff17; }
+.mapa-nome:not(.parada):is(:hover, :focus-visible, .ativo) span { background: var(--azul); }
+.mapa-nome:focus-visible { outline-color: #fff; }
 .normas { padding: 4.5rem 0; }
 .normas ol { list-style: none; counter-reset: norma; padding: 0; margin: 0 0 1.5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .normas li { counter-increment: norma; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: 1.2rem 1.25rem 1.3rem; }
@@ -279,6 +357,8 @@ form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem
   .marca svg { height: 1.85rem; }
   nav { order: 3; flex-basis: 100%; margin-inline: -.4rem; gap: 0; justify-content: space-between; flex-wrap: wrap; }
   nav a { padding: .45rem .4rem; font-size: .9rem; }
+  /* No celular o menu cabe em uma linha com quatro itens; o mapa vem logo depois de "O laboratório". */
+  nav a[href="#mapa"] { display: none; }
   .conta button { min-height: 2.75rem; }
   .abertura { margin-top: .75rem; grid-template-columns: 1fr; padding: 1.5rem 1.25rem 1.6rem; border-radius: 22px; }
   .abertura h1 { font-size: 1.7rem; margin-top: .7rem; }
@@ -304,6 +384,18 @@ form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem
   .caixa-mensagem input:not([type="radio"], [type="checkbox"]) { min-height: 3.1rem; }
   .caixa-mensagem .acoes > button { flex: 1 1 100%; }
   .normas ol { grid-template-columns: 1fr; }
+  .mapa { margin-top: 3rem; grid-template-columns: 1fr; padding: 1.5rem 1rem 1rem; border-radius: 22px; gap: 1.5rem; }
+  .mapa-texto { padding-inline: .25rem; }
+  .mapa-numeros { margin-top: 1.4rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .mapa-numeros strong { font-size: 2.1rem; }
+  .mapa-legenda, .mapa-texto > p.mapa-provisorio { margin-top: 1.4rem; }
+  .mapa-nomes { padding: 1.5rem .25rem .5rem; }
+  .mapa-nomes-topo { gap: 1.1rem; }
+  .mapa-bancadas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+  /* Duas bancadas lado a lado: toda linha tem a altura de dois nomes, para os lugares ficarem alinhados. */
+  .mapa-nome { font-size: .9rem; gap: .5rem; min-height: 2.9rem; }
+  .mapa-professor { flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .mapa-professor .mapa-nome { min-height: 0; }
   .rodape-linha { align-items: start; flex-direction: column; }
   thead th { top: 0; }
   .visao-dia table { table-layout: auto; }

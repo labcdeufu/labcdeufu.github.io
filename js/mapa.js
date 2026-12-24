@@ -1,0 +1,314 @@
+// Mapa da sala: planta vista de cima, com um quadrinho por computador.
+// Os dados vêm de js/maquinas.js e os nomes dos computadores, de js/homenageados.js; aqui ficam o desenho
+// da sala, a ficha que abre em cada máquina e a lista de nomes.
+(() => {
+  'use strict';
+  const secao = document.getElementById('mapa'), palco = document.getElementById('mapa-palco');
+  if (!secao || !palco) return;
+  const dados = window.LAB_MAQUINAS;
+  if (!dados || !Array.isArray(dados.maquinas) || !dados.maquinas.length) {
+    secao.hidden = true;
+    document.querySelector('nav a[href="#mapa"]')?.remove();
+    return;
+  }
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  const montar = (e, props, filhos) => {
+    for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== false) e.setAttribute(k, v);
+    e.append(...filhos.filter((f) => f !== null && f !== undefined && f !== false));
+    return e;
+  };
+  const s = (tag, props = {}, ...filhos) => montar(document.createElementNS(SVG, tag), props, filhos);
+  const h = (tag, props = {}, ...filhos) => montar(document.createElement(tag), props, filhos);
+
+  // Medidas da planta, em unidades do desenho. Janelas no alto; quadros e portas embaixo.
+  const LARGURA = 376, ALTURA = 480, PAREDE = 6;
+  const LUGARES = 7;
+  const PC = { largura: 40, altura: 34, passo: 40, topo: 44 };
+  // Onde começa o quadrinho em cada bancada e de que lado fica a cadeira (1 = à direita, -1 = à esquerda).
+  const BANCADAS = { A: { x: 18, cadeira: 1 }, B: { x: 142, cadeira: -1 }, C: { x: 194, cadeira: 1 }, D: { x: 318, cadeira: -1 } };
+  const MESA = { x: 218, y: 362, largura: 88, altura: 50 };
+  // O projetor fica no teto, sobre o corredor entre as bancadas A e B.
+  const PROJETOR = { x: 100, y: 181 };
+  const yDoLugar = (lugar) => PC.topo + (lugar - 1) * PC.passo;
+
+  function posicao(m) {
+    if (m.bancada === 'P') return { x: MESA.x + 8, y: MESA.y + 8 };
+    const b = BANCADAS[m.bancada];
+    return b && m.lugar >= 1 && m.lugar <= LUGARES ? { x: b.x, y: yDoLugar(m.lugar) } : null;
+  }
+
+  const doProfessor = (m) => m.bancada === 'P';
+  const parada = (m) => m.situacao === 'manutencao';
+  const titulo = (m) => (doProfessor(m) ? 'Computador do professor' : `Computador ${m.numero}`);
+  // Cada computador leva o nome de alguém que fez história com dados; a ligação é pelo número.
+  const nomes = window.LAB_HOMENAGEADOS || {};
+  const homenagem = (m) => nomes[m.numero] || null;
+  // Situação e configuração só aparecem quando os dados as trazem: antes do inventário, o mapa mostra só o lugar e o nome.
+  const situacao = (m) => (!m.situacao ? null : parada(m) ? 'Em manutenção' : 'Funcionando');
+  const onde = (m) => (doProfessor(m) ? 'Mesa do professor' : `Bancada ${m.bancada}`);
+  const DADOS = [['Processador', 'processador'], ['Memória', 'memoria'], ['Armazenamento', 'disco'], ['Sistemas', 'sistema']];
+  const falado = (m) => [[titulo(m), homenagem(m)?.nome, doProfessor(m) ? null : onde(m), m.nome].filter(Boolean).join(', '), situacao(m), ...DADOS.map(([, campo]) => m[campo])].filter(Boolean).join('. ') + '.';
+
+  /* ---------- A sala ---------- */
+
+  function sala() {
+    const fundo = PAREDE, larguraUtil = LARGURA - 2 * PAREDE, baixo = ALTURA - PAREDE;
+    const rotulo = (x, y, texto) => s('text', { x, y, class: 'sala-rotulo' }, texto.toUpperCase());
+    const porta = (dobradica, sentido) => {
+      const vao = 34, x2 = dobradica + sentido * vao;
+      return [
+        s('line', { x1: dobradica, y1: baixo, x2, y2: baixo, class: 'sala-vao' }),
+        s('path', { d: `M${dobradica} ${baixo - vao}A${vao} ${vao} 0 0 ${sentido > 0 ? 1 : 0} ${x2} ${baixo}`, class: 'sala-arco' }),
+        s('line', { x1: dobradica, y1: baixo, x2: dobradica, y2: baixo - vao, class: 'sala-porta' }),
+        rotulo(dobradica + sentido * vao / 2, baixo - vao - 10, 'Porta'),
+      ];
+    };
+    const moveis = [];
+    for (const b of Object.values(BANCADAS)) {
+      moveis.push(s('rect', { x: b.x - 4, y: PC.topo - 4, width: PC.largura + 8, height: (LUGARES - 1) * PC.passo + PC.altura + 8, rx: 12, class: 'sala-bancada' }));
+      for (let lugar = 1; lugar <= LUGARES; lugar++) {
+        moveis.push(s('rect', { x: b.cadeira > 0 ? b.x + PC.largura + 9 : b.x - 20, y: yDoLugar(lugar) + 9, width: 11, height: 16, rx: 5, class: 'sala-cadeira' }));
+      }
+    }
+    return s('g', { 'aria-hidden': 'true' },
+      s('defs', {}, s('pattern', { id: 'sala-pontos', width: 16, height: 16, patternUnits: 'userSpaceOnUse' },
+        s('circle', { cx: 8, cy: 8, r: 1.1, class: 'sala-ponto' }))),
+      s('rect', { x: fundo, y: fundo, width: larguraUtil, height: ALTURA - 2 * PAREDE, rx: 18, class: 'sala-piso' }),
+      s('rect', { x: fundo, y: fundo, width: larguraUtil, height: ALTURA - 2 * PAREDE, rx: 18, fill: 'url(#sala-pontos)' }),
+      ...[62, 153, 244].map((x) => s('line', { x1: x, y1: fundo, x2: x + 70, y2: fundo, class: 'sala-janela' })),
+      rotulo(LARGURA / 2, 30, 'Janelas'),
+      ...moveis,
+      s('line', { x1: LARGURA / 2, y1: PC.topo + 6, x2: LARGURA / 2, y2: yDoLugar(LUGARES) + PC.altura - 6, class: 'sala-divisoria' }),
+      s('rect', { x: MESA.x, y: MESA.y, width: MESA.largura, height: MESA.altura, rx: 12, class: 'sala-bancada sala-mesa' }),
+      s('rect', { x: MESA.x + 20, y: MESA.y + MESA.altura + 6, width: 16, height: 11, rx: 5, class: 'sala-cadeira' }),
+      rotulo(MESA.x + MESA.largura / 2, MESA.y - 9, 'Professor'),
+      s('rect', { x: PROJETOR.x - 14, y: PROJETOR.y - 10, width: 28, height: 20, rx: 7, class: 'sala-projetor' }),
+      s('circle', { cx: PROJETOR.x, cy: PROJETOR.y, r: 4.5, class: 'sala-lente' }),
+      rotulo(PROJETOR.x, PROJETOR.y + 26, 'Projetor'),
+      s('line', { x1: 92, y1: baixo, x2: 206, y2: baixo, class: 'sala-quadro' }),
+      rotulo(149, baixo - 14, 'Quadros'),
+      ...porta(36, 1), ...porta(LARGURA - 36, -1));
+  }
+
+  /* ---------- Os computadores e a ficha ---------- */
+
+  const ficha = h('div', { class: 'ficha', id: 'mapa-ficha' });
+  const quadrinhos = [];
+  const itens = new Map(); // quadrinho → o botão dele na lista de nomes
+  let aberta = null; // { m, g, fixa }: a ficha fixa só sai com um clique fora, no ×, ou com Esc
+  let calado = false; // ao devolver o foco a um computador depois de fechar, a ficha não reabre
+
+  function conteudoDaFicha(m, fixa) {
+    const quem = homenagem(m), dadosDaMaquina = DADOS.filter(([, campo]) => m[campo]);
+    return [
+      h('div', { class: 'ficha-topo' },
+        h('span', { class: 'ficha-numero' + (parada(m) ? ' parada' : ''), 'aria-hidden': 'true' }, String(m.numero)),
+        h('p', { class: 'ficha-nome' }, h('strong', {}, quem ? quem.nome : titulo(m)), h('span', {}, [onde(m), m.nome].filter(Boolean).join(' · '))),
+        fixa && h('button', { type: 'button', class: 'fechar', 'aria-label': 'Fechar' }, '×')),
+      quem && h('p', { class: 'ficha-homenagem' }, h('span', {}, quem.origem), quem.feito),
+      situacao(m) && h('p', { class: 'ficha-situacao' + (parada(m) ? ' parada' : '') }, situacao(m), parada(m) && m.aviso ? h('span', {}, m.aviso) : null),
+      dadosDaMaquina.length > 0 && h('ul', { class: 'ficha-dados' }, ...dadosDaMaquina.map(([nome, campo]) => h('li', {}, h('span', {}, nome), h('strong', {}, m[campo])))),
+      fixa && h('a', { class: 'leve ficha-avisar', href: '#fale' }, 'Avisar um problema'),
+    ];
+  }
+
+  const fimDoTopo = () => Math.max(document.querySelector('.topo')?.getBoundingClientRect().bottom || 0, 0);
+
+  function posicionar() {
+    if (!aberta) return;
+    const base = palco.getBoundingClientRect(), r = aberta.g.querySelector('.pc-caixa').getBoundingClientRect();
+    const largura = ficha.offsetWidth, altura = ficha.offsetHeight, folga = 14, margem = 8;
+    const centro = r.left + r.width / 2 - base.left;
+    const esquerda = Math.max(margem, Math.min(centro - largura / 2, base.width - largura - margem));
+    // Acima do computador quando cabe na tela (descontado o topo fixo da página); senão, abaixo.
+    const acima = altura + folga <= r.top - fimDoTopo() || r.top - fimDoTopo() > innerHeight - r.bottom;
+    ficha.classList.toggle('abaixo', !acima);
+    ficha.style.left = `${esquerda}px`;
+    ficha.style.top = `${(acima ? r.top - altura - folga : r.bottom + folga) - base.top}px`;
+    ficha.style.setProperty('--seta', `${Math.max(18, Math.min(centro - esquerda, largura - 18))}px`);
+  }
+
+  /** O computador da ficha aberta fica aceso na planta e na lista de nomes. */
+  function marcar(g, sim) {
+    g.classList.toggle('aberto', sim);
+    itens.get(g)?.classList.toggle('ativo', sim);
+  }
+
+  function abrir(m, g, fixa) {
+    if (aberta) marcar(aberta.g, false);
+    aberta = { m, g, fixa };
+    marcar(g, true);
+    ficha.replaceChildren(...conteudoDaFicha(m, fixa).filter(Boolean));
+    ficha.classList.toggle('fixa', fixa);
+    ficha.classList.add('visivel');
+    posicionar();
+    if (fixa) trazerParaATela();
+  }
+
+  /** Rola a página só o que falta para a ficha fixa e o computador dela caberem inteiros na tela. */
+  function trazerParaATela() {
+    const r = aberta.g.getBoundingClientRect(), f = ficha.getBoundingClientRect(), margem = 12;
+    const sobra = Math.min(r.top, f.top) - fimDoTopo() - margem; // negativo: algo ficou acima da tela
+    const falta = Math.max(r.bottom, f.bottom) - innerHeight + margem; // positivo: algo ficou abaixo
+    let passo = sobra < 0 ? sobra : Math.min(Math.max(falta, 0), sobra);
+    if (sobra < 0) {
+      // Subindo, mostra também o começo da planta, se couber: assim se vê onde o computador fica na sala.
+      const folgaEmbaixo = innerHeight - margem - (Math.max(r.bottom, f.bottom) - passo);
+      const ateAPlanta = Math.min(r.top, f.top) - palco.getBoundingClientRect().top;
+      passo -= Math.max(0, Math.min(folgaEmbaixo, ateAPlanta));
+    }
+    if (!passo) return;
+    scrollBy({ top: passo });
+    setTimeout(posicionar, 700); // para os navegadores que não avisam o fim da rolagem
+  }
+
+  function fechar() {
+    if (!aberta) return;
+    marcar(aberta.g, false);
+    aberta = null;
+    ficha.classList.remove('visivel', 'fixa');
+  }
+
+  /** Leva ao formulário "Fale com o laboratório" já dizendo de qual computador se trata. */
+  function avisar(m) {
+    const form = document.querySelector('#mensagem form');
+    fechar();
+    if (!form) return; // sem o formulário, o link leva à seção, que mostra o e-mail do laboratório
+    const problema = form.querySelector('input[name="tipo"][value="problema"]');
+    if (problema) problema.checked = true;
+    const texto = form.elements.texto;
+    const comeco = `${titulo(m)} (${homenagem(m)?.nome || m.nome || onde(m)}): `;
+    if (texto && (!texto.value.trim() || /^Computador [^:]*\([^)]*\): $/.test(texto.value))) texto.value = comeco;
+    // Com mouse, o cursor já fica no fim da frase. Espera o link levar à seção, que tira o foco de onde estiver.
+    if (texto && matchMedia('(pointer: fine)').matches) {
+      setTimeout(() => {
+        texto.focus({ preventScroll: true });
+        texto.setSelectionRange(texto.value.length, texto.value.length);
+      }, 60);
+    }
+  }
+
+  function vizinho(g, tecla) {
+    const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[tecla];
+    const de = quadrinhos.find((q) => q.g === g).centro;
+    let melhor = null, menor = Infinity;
+    for (const q of quadrinhos) {
+      const ax = q.centro.x - de.x, ay = q.centro.y - de.y;
+      const frente = ax * dx + ay * dy, lado = Math.abs(ax * dy) + Math.abs(ay * dx);
+      if (frente <= 1) continue;
+      const custo = frente + 3 * lado;
+      if (custo < menor) { menor = custo; melhor = q.g; }
+    }
+    return melhor;
+  }
+
+  function quadrinho(m, p) {
+    const g = s('g', { class: 'pc' + (parada(m) ? ' manutencao' : ''), role: 'button', tabindex: '-1', 'aria-label': falado(m) },
+      s('rect', { x: p.x, y: p.y, width: PC.largura, height: PC.altura, rx: 9, class: 'pc-caixa' }),
+      s('text', { x: p.x + PC.largura / 2, y: p.y + PC.altura / 2, dy: '.36em' }, String(m.numero)));
+    const alternar = () => (aberta && aberta.fixa && aberta.g === g ? fechar() : abrir(m, g, true));
+    g.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !(aberta && aberta.fixa)) abrir(m, g, false); });
+    g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && aberta && !aberta.fixa) fechar(); });
+    g.addEventListener('focus', () => { if (!calado && !(aberta && aberta.fixa) && g.matches(':focus-visible')) abrir(m, g, false); });
+    g.addEventListener('blur', () => { if (aberta && !aberta.fixa) fechar(); });
+    g.addEventListener('click', () => { foco(g); alternar(); });
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); }
+      else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const outro = vizinho(g, e.key);
+        if (outro) { fechar(); foco(outro); outro.focus(); }
+      }
+    });
+    quadrinhos.push({ g, m, centro: { x: p.x + PC.largura / 2, y: p.y + PC.altura / 2 } });
+    return g;
+  }
+
+  function devolverFoco(g, semRolar = false) {
+    calado = true;
+    g.focus({ preventScroll: semRolar });
+    calado = false;
+  }
+
+  /* ---------- A lista de nomes ---------- */
+
+  // A lista repete a ordem da sala, bancada por bancada, e conversa com a planta:
+  // passar o mouse em um nome acende o computador; clicar abre a ficha dele.
+  function itemDaLista(q) {
+    const quem = homenagem(q.m);
+    const botao = h('button', { type: 'button', class: 'mapa-nome' + (parada(q.m) ? ' parada' : ''), 'aria-label': `${titulo(q.m)}: ${quem.nome}` },
+      h('span', { 'aria-hidden': 'true' }, String(q.m.numero)), quem.nome);
+    const acender = (sim) => q.g.classList.toggle('realce', sim);
+    botao.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') acender(true); });
+    botao.addEventListener('pointerleave', () => acender(false));
+    botao.addEventListener('focus', () => acender(botao.matches(':focus-visible')));
+    botao.addEventListener('blur', () => acender(false));
+    botao.addEventListener('click', () => {
+      foco(q.g);
+      abrir(q.m, q.g, true); // se a planta não está à vista (no celular a lista fica abaixo dela), a página vai até lá
+      devolverFoco(q.g, true); // dali, o Tab entra na ficha e o Esc a fecha
+    });
+    itens.set(q.g, botao);
+    return botao;
+  }
+
+  function listaDeNomes() {
+    const lista = document.getElementById('mapa-nomes');
+    const comNome = quadrinhos.filter((q) => homenagem(q.m));
+    if (!lista || !comNome.length) return;
+    const daBancada = (letra) => comNome.filter((q) => q.m.bancada === letra).sort((a, b) => a.m.lugar - b.m.lugar);
+    const professor = comNome.filter((q) => doProfessor(q.m));
+    lista.replaceChildren(
+      h('div', { class: 'mapa-nomes-topo' },
+        h('h3', {}, 'Quem dá nome a cada computador'),
+        professor.length ? h('p', { class: 'mapa-professor' }, h('span', {}, 'Mesa do professor'), ...professor.map(itemDaLista)) : null),
+      h('div', { class: 'mapa-bancadas' }, ...Object.keys(BANCADAS).filter((letra) => daBancada(letra).length).map((letra) =>
+        h('div', { class: 'mapa-bancada' },
+          h('p', { id: `mapa-bancada-${letra}` }, `Bancada ${letra}`),
+          h('ol', { 'aria-labelledby': `mapa-bancada-${letra}` }, ...daBancada(letra).map((q) => h('li', {}, itemDaLista(q))))))));
+    lista.hidden = false;
+  }
+
+  /** Só um quadrinho entra na ordem do Tab; dentro do mapa, anda-se com as setas. */
+  function foco(g) {
+    for (const q of quadrinhos) q.g.setAttribute('tabindex', q.g === g ? '0' : '-1');
+  }
+
+  /* ---------- Início ---------- */
+
+  const desenho = s('svg', { viewBox: `0 0 ${LARGURA} ${ALTURA}`, role: 'group', 'aria-label': 'Planta do laboratório vista de cima: janelas no alto, quadros e portas embaixo. Use as setas para andar entre os computadores.' },
+    sala(),
+    ...dados.maquinas.map((m) => { const p = posicao(m); return p && quadrinho(m, p); }).filter(Boolean));
+  palco.replaceChildren(desenho, ficha);
+  if (quadrinhos.length) foco(quadrinhos[0].g);
+  listaDeNomes();
+
+  ficha.addEventListener('click', (e) => {
+    if (!aberta) return;
+    if (e.target.closest('.fechar')) { const g = aberta.g; fechar(); devolverFoco(g); }
+    else if (e.target.closest('.ficha-avisar')) avisar(aberta.m);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (aberta && aberta.fixa && !ficha.contains(e.target) && !e.target.closest?.('.pc')) fechar();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !aberta) return;
+    const { g, fixa } = aberta;
+    fechar();
+    if (fixa) devolverFoco(g);
+  });
+  addEventListener('resize', posicionar);
+  addEventListener('scrollend', posicionar); // depois de rolar, a ficha escolhe de novo o lado em que cabe
+
+  const daTurma = dados.maquinas.filter((m) => !doProfessor(m) && posicao(m));
+  const comSituacao = daTurma.some((m) => m.situacao);
+  const numero = (valor, legenda) => h('li', {}, h('strong', {}, String(valor)), h('span', {}, legenda));
+  document.getElementById('mapa-numeros')?.replaceChildren(
+    numero(daTurma.length, 'computadores para a turma'),
+    comSituacao ? numero(daTurma.filter((m) => !parada(m)).length, 'funcionando') : numero(new Set(daTurma.map((m) => m.bancada)).size, 'bancadas'));
+  const legenda = document.getElementById('mapa-legenda');
+  if (legenda) legenda.hidden = !comSituacao;
+  const provisorio = document.getElementById('mapa-provisorio');
+  if (provisorio) provisorio.hidden = !dados.provisorio;
+})();

@@ -107,6 +107,21 @@ A ordem importa. A versão nova precisa da autorização do passo 3; publicada a
 - O site aceita até 5 mensagens ao laboratório a cada 10 minutos e 30 por dia, somando todo mundo (`MENSAGENS` no `Code.gs`). Acima disso, pede para a pessoa escrever para o e-mail do laboratório. Cada mensagem tem de 10 a 2.000 caracteres.
 - Com a cota de e-mails do dia perto do fim, o aviso de mensagem nova não sai. A mensagem fica guardada na planilha do mesmo jeito.
 
+## Mapa da sala
+
+A seção "Onde fica cada computador" desenha a planta do laboratório a partir de dois arquivos:
+
+- `js/maquinas.js`: o número, a bancada e o lugar de cada computador. Enquanto `provisorio` for `true`, a página avisa que a contagem e a numeração ainda não foram conferidas na sala, e a ficha não mostra situação nem configuração.
+- `js/homenageados.js`: quem dá nome a cada computador, pelo número.
+
+Depois do inventário das máquinas, `js/maquinas.js` passa a ser gerado a partir dele, já com a configuração de cada uma:
+
+```
+node ferramentas/gerar-maquinas.mjs caminho/do/inventario.csv
+```
+
+O inventário tem número de série, patrimônio e endereço de rede: fica fora do repositório, e nada disso vai para o site. Para marcar um computador como parado, troque a `situacao` dele para `'manutencao'` no arquivo gerado e escreva o motivo em `aviso`.
+
 ## Desenvolvimento
 
 ```
