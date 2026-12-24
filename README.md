@@ -112,7 +112,8 @@ A ordem importa. A versão nova precisa da autorização do passo 3; publicada a
 A seção "Onde fica cada computador" desenha a planta do laboratório a partir de dois arquivos:
 
 - `js/maquinas.js`: o número, a bancada e o lugar de cada computador. Enquanto `provisorio` for `true`, a página avisa que a contagem e a numeração ainda não foram conferidas na sala, e a ficha não mostra situação nem configuração.
-- `js/homenageados.js`: quem dá nome a cada computador, pelo número.
+- `js/homenageados.js`: quem dá nome a cada computador, pelo número, com o link da Wikipédia e o retrato (de onde vem a foto, o recorte do rosto e o crédito). Só entra foto de uso livre, com autor, licença e a página do arquivo no Wikimedia Commons; sem foto, o mapa mostra as iniciais.
+- `fotos/`: os retratos, já recortados em um quadrado com o rosto no centro (até 400 px de lado, em JPEG). Cada foto mantém a licença do original, indicada em `js/homenageados.js` e nos créditos da página.
 
 Depois do inventário das máquinas, `js/maquinas.js` passa a ser gerado a partir dele, já com a configuração de cada uma:
 

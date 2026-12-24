@@ -1,6 +1,6 @@
 // Mapa da sala: planta vista de cima, com um quadrinho por computador.
 // Os dados vêm de js/maquinas.js e os nomes dos computadores, de js/homenageados.js; aqui ficam o desenho
-// da sala, a ficha que abre em cada máquina e a lista de nomes.
+// da sala, a ficha que abre em cada máquina e a galeria de quem dá nome a cada uma.
 (() => {
   'use strict';
   const secao = document.getElementById('mapa'), palco = document.getElementById('mapa-palco');
@@ -50,6 +50,48 @@
   const DADOS = [['Processador', 'processador'], ['Memória', 'memoria'], ['Armazenamento', 'disco'], ['Sistemas', 'sistema']];
   const falado = (m) => [[titulo(m), homenagem(m)?.nome, doProfessor(m) ? null : onde(m), m.nome].filter(Boolean).join(', '), situacao(m), ...DADOS.map(([, campo]) => m[campo])].filter(Boolean).join('. ') + '.';
 
+  /* ---------- Os retratos ---------- */
+
+  const iniciais = (nome) => { const partes = nome.split(/\s+/).filter(Boolean); return (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase(); };
+
+  /** O rosto de quem dá nome ao computador, em dois tons de azul; sem foto de uso livre, as iniciais. */
+  function retrato(m) {
+    const quem = homenagem(m), foto = quem && quem.foto;
+    const caixa = h('span', { class: 'retrato', 'aria-hidden': 'true' });
+    const semFoto = () => { caixa.classList.add('sem-foto'); caixa.textContent = quem ? iniciais(quem.nome) : String(m.numero); };
+    if (!foto) { semFoto(); return caixa; }
+    const img = h('img', { src: foto.src, alt: '', loading: 'lazy', decoding: 'async' });
+    if (foto.recorte) {
+      // Uma foto que não veio recortada é ampliada e deslocada até o quadrado do rosto ocupar o círculo.
+      const [x, y, lado] = foto.recorte;
+      img.className = 'recortada';
+      img.style.cssText = `width:${100 / lado}%;left:${-100 * x / lado}%;top:${-100 * y * foto.proporcao / lado}%`;
+    }
+    // Fotos muito escuras ou muito claras pedem um ajuste, para o rosto não se perder nos dois tons.
+    if (foto.luz) img.style.setProperty('--luz', foto.luz);
+    if (foto.contraste) img.style.setProperty('--contraste', foto.contraste);
+    img.addEventListener('error', semFoto);
+    caixa.append(img);
+    return caixa;
+  }
+
+  /** País e época, que só se separam na vírgula quando a linha não comporta os dois. */
+  function origem(quem) {
+    const corte = quem.origem.lastIndexOf(', ');
+    if (corte < 0) return h('span', {}, quem.origem);
+    return h('span', {}, h('span', {}, quem.origem.slice(0, corte + 1)), ' ', h('span', {}, quem.origem.slice(corte + 2)));
+  }
+
+  const SIGLAS = { 'inglês': 'en', 'português': 'pt', 'espanhol': 'es' };
+
+  /** O link para a página da pessoa na Wikipédia (em inglês, salvo quando só existe em outra língua). */
+  function wikipedia(quem, classe, texto) {
+    if (!quem || !quem.wikipedia) return null;
+    const lingua = quem.wikipediaEm || 'inglês';
+    return h('a', { class: classe, href: quem.wikipedia, target: '_blank', rel: 'noopener', hreflang: SIGLAS[lingua] || 'en', 'aria-label': `${quem.nome} na Wikipédia em ${lingua} (abre em outra aba)` },
+      texto(lingua), h('span', { 'aria-hidden': 'true' }, ' ↗'));
+  }
+
   /* ---------- A sala ---------- */
 
   function sala() {
@@ -95,7 +137,7 @@
 
   const ficha = h('div', { class: 'ficha', id: 'mapa-ficha' });
   const quadrinhos = [];
-  const itens = new Map(); // quadrinho → o botão dele na lista de nomes
+  const itens = new Map(); // quadrinho → o cartão dele na galeria de nomes
   let aberta = null; // { m, g, fixa }: a ficha fixa só sai com um clique fora, no ×, ou com Esc
   let calado = false; // ao devolver o foco a um computador depois de fechar, a ficha não reabre
 
@@ -103,10 +145,12 @@
     const quem = homenagem(m), dadosDaMaquina = DADOS.filter(([, campo]) => m[campo]);
     return [
       h('div', { class: 'ficha-topo' },
-        h('span', { class: 'ficha-numero' + (parada(m) ? ' parada' : ''), 'aria-hidden': 'true' }, String(m.numero)),
-        h('p', { class: 'ficha-nome' }, h('strong', {}, quem ? quem.nome : titulo(m)), h('span', {}, [onde(m), m.nome].filter(Boolean).join(' · '))),
+        h('span', { class: 'ficha-rosto' }, retrato(m), h('span', { class: 'ficha-numero' + (parada(m) ? ' parada' : ''), 'aria-hidden': 'true' }, String(m.numero))),
+        h('p', { class: 'ficha-nome' }, h('strong', {}, quem ? quem.nome : titulo(m)), h('span', {}, [onde(m), quem && !doProfessor(m) ? `nº\u00a0${m.numero}` : null, m.nome].filter(Boolean).join(' · '))),
         fixa && h('button', { type: 'button', class: 'fechar', 'aria-label': 'Fechar' }, '×')),
       quem && h('p', { class: 'ficha-homenagem' }, h('span', {}, quem.origem), quem.feito),
+      // Só a ficha fixa pega cliques: é nela que o link aparece.
+      fixa && wikipedia(quem, 'ficha-wiki', (lingua) => `Ler na Wikipédia (em ${lingua})`),
       situacao(m) && h('p', { class: 'ficha-situacao' + (parada(m) ? ' parada' : '') }, situacao(m), parada(m) && m.aviso ? h('span', {}, m.aviso) : null),
       dadosDaMaquina.length > 0 && h('ul', { class: 'ficha-dados' }, ...dadosDaMaquina.map(([nome, campo]) => h('li', {}, h('span', {}, nome), h('strong', {}, m[campo])))),
       fixa && h('a', { class: 'leve ficha-avisar', href: '#fale' }, 'Avisar um problema'),
@@ -233,24 +277,49 @@
 
   /* ---------- A lista de nomes ---------- */
 
-  // A lista repete a ordem da sala, bancada por bancada, e conversa com a planta:
-  // passar o mouse em um nome acende o computador; clicar abre a ficha dele.
+  // A galeria repete a ordem da sala, bancada por bancada, e conversa com a planta:
+  // passar o mouse em uma pessoa acende o computador dela; clicar abre a ficha dele.
+  // O cartão inteiro responde ao clique (o botão do nome se estende por ele); o link da Wikipédia fica por cima.
   function itemDaLista(q) {
     const quem = homenagem(q.m);
-    const botao = h('button', { type: 'button', class: 'mapa-nome' + (parada(q.m) ? ' parada' : ''), 'aria-label': `${titulo(q.m)}: ${quem.nome}` },
-      h('span', { 'aria-hidden': 'true' }, String(q.m.numero)), quem.nome);
+    const botao = h('button', { type: 'button', class: 'mapa-nome', 'aria-label': `${titulo(q.m)}: ${quem.nome}` }, quem.nome);
+    const cartao = h('div', { class: 'mapa-pessoa' + (parada(q.m) ? ' parada' : '') },
+      h('span', { class: 'mapa-rosto' }, retrato(q.m), h('span', { class: 'mapa-numero', 'aria-hidden': 'true' }, String(q.m.numero))),
+      botao,
+      h('p', { class: 'mapa-pessoa-linha' }, origem(quem), wikipedia(quem, 'mapa-wiki', (lingua) => (lingua === 'inglês' ? 'Wikipedia' : `Wikipédia (${SIGLAS[lingua] || lingua})`))));
     const acender = (sim) => q.g.classList.toggle('realce', sim);
-    botao.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') acender(true); });
-    botao.addEventListener('pointerleave', () => acender(false));
+    cartao.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') acender(true); });
+    cartao.addEventListener('pointerleave', () => acender(false));
     botao.addEventListener('focus', () => acender(botao.matches(':focus-visible')));
     botao.addEventListener('blur', () => acender(false));
     botao.addEventListener('click', () => {
       foco(q.g);
-      abrir(q.m, q.g, true); // se a planta não está à vista (no celular a lista fica abaixo dela), a página vai até lá
+      abrir(q.m, q.g, true); // se a planta não está à vista (a galeria fica abaixo dela), a página vai até lá
       devolverFoco(q.g, true); // dali, o Tab entra na ficha e o Esc a fecha
     });
-    itens.set(q.g, botao);
-    return botao;
+    itens.set(q.g, cartao);
+    return cartao;
+  }
+
+  const LICENCAS = {
+    'CC0': 'https://creativecommons.org/publicdomain/zero/1.0/',
+    'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
+    'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
+    'CC BY-SA 2.0': 'https://creativecommons.org/licenses/by-sa/2.0/',
+  };
+
+  /** De quem é cada foto e sob qual licença: as licenças pedem o crédito, e é justo dá-lo a todas. */
+  function creditos(comNome) {
+    const comFoto = comNome.filter((q) => homenagem(q.m).foto);
+    if (!comFoto.length) return null;
+    const fora = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener' }, texto);
+    return h('details', { class: 'mapa-creditos' },
+      h('summary', {}, 'Créditos das fotos'),
+      h('p', {}, 'As fotos vêm do Wikimedia Commons; foram recortadas, reduzidas e são exibidas em dois tons de azul. Quem aparece só com as iniciais ainda não tem um retrato de uso livre.'),
+      h('ul', {}, ...comFoto.map((q) => {
+        const quem = homenagem(q.m), foto = quem.foto;
+        return h('li', {}, h('strong', {}, quem.nome), `: ${foto.autor}. `, LICENCAS[foto.licenca] ? fora(LICENCAS[foto.licenca], foto.licenca) : foto.licenca[0].toUpperCase() + foto.licenca.slice(1), '. ', fora(foto.fonte, 'Arquivo original'), '.');
+      })));
   }
 
   function listaDeNomes() {
@@ -261,12 +330,15 @@
     const professor = comNome.filter((q) => doProfessor(q.m));
     lista.replaceChildren(
       h('div', { class: 'mapa-nomes-topo' },
-        h('h3', {}, 'Quem dá nome a cada computador'),
-        professor.length ? h('p', { class: 'mapa-professor' }, h('span', {}, 'Mesa do professor'), ...professor.map(itemDaLista)) : null),
+        h('div', {},
+          h('h3', {}, 'Quem dá nome a cada computador'),
+          h('p', { class: 'mapa-nomes-nota' }, 'Escolha uma pessoa para ver o computador dela na planta. Os links levam à Wikipédia em inglês.')),
+        professor.length ? h('div', { class: 'mapa-professor' }, h('p', {}, 'Mesa do professor'), ...professor.map(itemDaLista)) : null),
       h('div', { class: 'mapa-bancadas' }, ...Object.keys(BANCADAS).filter((letra) => daBancada(letra).length).map((letra) =>
         h('div', { class: 'mapa-bancada' },
           h('p', { id: `mapa-bancada-${letra}` }, `Bancada ${letra}`),
-          h('ol', { 'aria-labelledby': `mapa-bancada-${letra}` }, ...daBancada(letra).map((q) => h('li', {}, itemDaLista(q))))))));
+          h('ol', { 'aria-labelledby': `mapa-bancada-${letra}` }, ...daBancada(letra).map((q) => h('li', {}, itemDaLista(q))))))),
+      creditos(comNome) || '');
     lista.hidden = false;
   }
 

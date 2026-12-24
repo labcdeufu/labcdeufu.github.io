@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const ler = (arquivo) => fs.readFileSync(path.join(__dirname, '..', arquivo), 'utf8');
+const raiz = path.join(__dirname, '..');
+const ler = (arquivo) => fs.readFileSync(path.join(raiz, arquivo), 'utf8');
 
 test('o prazo de "Manter conectado" mostrado no site é o mesmo do sistema', () => {
   const numero = (texto) => Number(/const DIAS_CONECTADO = (\d+);/.exec(texto)[1]);
@@ -111,4 +112,45 @@ test('cada computador do mapa tem um nome, e cada nome é de um computador que e
     assert.match(quem.feito, /\.$/, `a frase do computador ${numero} termina com ponto`);
   }
   assert.equal(new Set(Object.values(nomes).map((q) => q.nome)).size, numeros.length);
+});
+
+test('o link e o retrato de quem dá nome a um computador estão completos', () => {
+  const vm = require('node:vm');
+  const mundo = { window: {} };
+  vm.runInNewContext(ler('js/homenageados.js'), mundo);
+  const licencas = ['domínio público', 'uso livre com atribuição', 'CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-SA 2.0'];
+  const usadas = new Set();
+  for (const [numero, quem] of Object.entries(mundo.window.LAB_HOMENAGEADOS)) {
+    const de = `do computador ${numero}`;
+    // O link é da Wikipédia em inglês; quando a página só existe em outra língua, o dado diz qual.
+    if (quem.wikipedia) {
+      const lingua = { undefined: 'en', português: 'pt' }[quem.wikipediaEm];
+      assert.ok(lingua, `língua da Wikipédia ${de}`);
+      assert.ok(quem.wikipedia.startsWith(`https://${lingua}.wikipedia.org/wiki/`), `endereço da Wikipédia ${de}`);
+    } else assert.equal(quem.wikipediaEm, undefined, `língua sem link ${de}`);
+    if (!quem.foto) continue;
+    // Toda foto traz o crédito que a licença pede, e o recorte do rosto cabe dentro dela.
+    const { src, proporcao, recorte, autor, licenca, fonte } = quem.foto;
+    assert.match(src, /^fotos\/[\w-]+\.(jpg|webp)$/, `a foto ${de} fica na pasta do site`);
+    assert.ok(fs.existsSync(path.join(raiz, src)), `o arquivo da foto ${de} existe`);
+    assert.ok(fs.statSync(path.join(raiz, src)).size < 150 * 1024, `a foto ${de} é leve`);
+    usadas.add(src);
+    assert.ok(typeof autor === 'string' && autor.trim(), `autor da foto ${de}`);
+    assert.ok(licencas.includes(licenca), `licença da foto ${de}`);
+    assert.ok(fonte.startsWith('https://commons.wikimedia.org/wiki/File:'), `página da foto ${de}`);
+    if (recorte) {
+      const [x, y, lado] = recorte;
+      assert.ok(proporcao > 0 && lado > 0 && x >= 0 && y >= 0, `recorte da foto ${de}`);
+      assert.ok(x + lado <= 1.0001 && y + lado / proporcao <= 1.0001, `o recorte da foto ${de} cabe na imagem`);
+    }
+  }
+  // Nenhuma foto sobra na pasta sem dono: toda imagem publicada tem o crédito na página.
+  assert.deepEqual(fs.readdirSync(path.join(raiz, 'fotos')).filter((f) => !f.startsWith('.')).map((f) => `fotos/${f}`).sort(), [...usadas].sort());
+});
+
+test('o mapa mostra o retrato, o link da Wikipédia e os créditos das fotos', () => {
+  const mapa = ler('js/mapa.js');
+  for (const trecho of ["rel: 'noopener'", "target: '_blank'", 'Créditos das fotos', 'foto.autor', 'foto.fonte', 'sem-foto']) assert.ok(mapa.includes(trecho), trecho);
+  const css = ler('css/estilo.css');
+  for (const classe of ['.retrato', '.mapa-pessoa', '.mapa-wiki', '.mapa-creditos', '.ficha-wiki']) assert.ok(css.includes(`${classe} {`), classe);
 });
