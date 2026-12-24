@@ -271,6 +271,7 @@ dd strong { display: block; font: 500 1.08rem/1.35 var(--titulo); color: var(--n
 .mapa-pessoa-linha { margin: .25rem 0 0; display: grid; justify-items: start; gap: .25rem; color: #c9cce0; font-size: .78rem; line-height: 1.4; }
 .mapa-pessoa-linha span span { white-space: nowrap; }
 .mapa-wiki { position: relative; z-index: 1; color: #b9c2ff; font-weight: 500; white-space: nowrap; text-underline-offset: .2em; }
+.mapa-pagina { white-space: normal; }
 .mapa-wiki:hover { color: #fff; }
 .mapa-wiki:focus-visible { outline-color: #fff; border-radius: 4px; }
 .mapa-pessoa:is(:hover, .ativo) { background: #ffffff14; }

@@ -6,9 +6,13 @@
 //   origem     país e época
 //   feito      uma linha sobre o que a pessoa fez
 //   wikipedia  a página da pessoa na Wikipédia em inglês; se só houver em outra língua, "wikipediaEm" diz qual
-//   foto       o retrato, só quando existe um de uso livre: o arquivo (src), já recortado em um quadrado com o rosto
-//              no centro e guardado na pasta fotos/; se preciso, um ajuste de tom (luz e contraste; 1 é a foto como veio);
-//              e o crédito (autor, licenca e a página do arquivo original no Wikimedia Commons, em fonte)
+//   pagina     outra página boa sobre a pessoa (um perfil, um obituário, o lugar onde trabalhou): o endereço (url),
+//              o nome curto de quem publica (nome, que aparece na galeria), o que é (texto, que aparece na ficha) e a língua
+//   foto       o retrato: o arquivo (src), já recortado em um quadrado com o rosto no centro e guardado na pasta fotos/;
+//              se preciso, um ajuste de tom (luz e contraste; 1 é a foto como veio); e o crédito (autor, licenca e, em
+//              fonte, a página de onde a foto veio). A licença diz se a foto é de uso livre (domínio público, Creative
+//              Commons) ou se é uma 'reprodução com crédito': foto sem licença livre, usada como homenagem por decisão
+//              do coordenador, com o nome de quem a fez ou publicou. Sem foto, o mapa mostra as iniciais da pessoa.
 window.LAB_HOMENAGEADOS = {
   // Bancada A
   1: {
@@ -31,6 +35,11 @@ window.LAB_HOMENAGEADOS = {
     nome: 'Elza Berquó', origem: 'Brasil, 1925–2026',
     feito: 'Bioestatística e demógrafa; fundou o Nepo, na Unicamp, e ajudou a fundar o Cebrap.',
     wikipedia: 'https://en.wikipedia.org/wiki/Elza_Berqu%C3%B3',
+    pagina: { url: 'https://www.nepo.unicamp.br/centenario-elza-berquo/',
+      nome: 'Unicamp', texto: 'Site do centenário dela, no Nepo/Unicamp', lingua: 'português' },
+    foto: { src: 'fotos/elza-berquo.jpg', luz: 1.35,
+      autor: 'Léo Ramos Chaves / Pesquisa FAPESP, 2017', licenca: 'reprodução com crédito',
+      fonte: 'https://revistapesquisa.fapesp.br/elza-berquo-marcas-do-pioneirismo-na-demografia/' },
   },
   4: {
     nome: 'P. C. Mahalanobis', origem: 'Índia, 1893–1972',
@@ -69,6 +78,11 @@ window.LAB_HOMENAGEADOS = {
     nome: 'Gertrude Cox', origem: 'EUA, 1900–1978',
     feito: 'Referência em planejamento de experimentos; fundou o departamento de Estatística Experimental da Universidade Estadual da Carolina do Norte.',
     wikipedia: 'https://en.wikipedia.org/wiki/Gertrude_Mary_Cox',
+    pagina: { url: 'https://www.lib.ncsu.edu/archivedexhibits/cox/',
+      nome: 'NC State', texto: 'Exposição sobre ela na biblioteca da NC State', lingua: 'inglês' },
+    foto: { src: 'fotos/gertrude-cox.jpg',
+      autor: 'acervo das Bibliotecas da NC State University, 1953', licenca: 'reprodução com crédito',
+      fonte: 'https://d.lib.ncsu.edu/collections/catalog/ua100_099-002-cb0002_021-8259-001' },
   },
   9: {
     nome: 'C. R. Rao', origem: 'Índia, 1920–2023',
@@ -90,6 +104,8 @@ window.LAB_HOMENAGEADOS = {
     nome: 'Bulhões Carvalho', origem: 'Brasil, 1866–1940',
     feito: 'Médico; organizou o censo de 1920 e fortaleceu a estatística no Brasil.',
     wikipedia: 'https://pt.wikipedia.org/wiki/Jos%C3%A9_Luiz_Say%C3%A3o_de_Bulh%C3%B5es_Carvalho', wikipediaEm: 'português',
+    pagina: { url: 'https://revistapesquisa.fapesp.br/o-medico-que-fortaleceu-a-estatistica-no-brasil/',
+      nome: 'Pesquisa FAPESP', texto: 'Reportagem da revista Pesquisa FAPESP', lingua: 'português' },
     foto: { src: 'fotos/bulhoes-carvalho.jpg',
       autor: 'autor não informado, início do século XX', licenca: 'domínio público',
       fonte: 'https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Luiz_Say%C3%A3o_de_Bulh%C3%B5es_Carvalho.png' },
@@ -105,25 +121,40 @@ window.LAB_HOMENAGEADOS = {
   13: {
     nome: 'Ben Kiregyera', origem: 'Uganda, contemporâneo',
     feito: 'Primeiro diretor do Centro Africano de Estatística, da ONU.',
+    pagina: { url: 'https://unstats.un.org/unsd/undataforum/dubai-2018/speakers/ben-kiregyera/',
+      nome: 'ONU', texto: 'Biografia no Fórum Mundial de Dados da ONU', lingua: 'inglês' },
+    foto: { src: 'fotos/ben-kiregyera.jpg',
+      autor: 'autor não identificado; publicada pela Divisão de Estatística da ONU, 2018', licenca: 'reprodução com crédito',
+      fonte: 'https://unstats.un.org/unsd/undataforum/dubai-2018/speakers/ben-kiregyera/' },
   },
   14: {
     nome: 'Klára Dán', origem: 'Hungria e EUA, 1911–1963',
     feito: 'Klára Dán von Neumann programou as primeiras simulações de Monte Carlo no computador ENIAC.',
     wikipedia: 'https://en.wikipedia.org/wiki/Kl%C3%A1ra_D%C3%A1n_von_Neumann',
+    pagina: { url: 'https://computerhistory.org/blog/there-at-the-creation/',
+      nome: 'Computer History Museum', texto: 'Artigo do Computer History Museum', lingua: 'inglês' },
+    foto: { src: 'fotos/klara-dan.jpg',
+      autor: 'foto de documento, anos 1930; acervo de Marina von Neumann Whitman', licenca: 'reprodução com crédito',
+      fonte: 'https://engelsbergideas.com/portraits/klara-dan-esoteric-intellect-who-wrote-the-first-modern-computer-code/' },
   },
   // Bancada C
   15: {
     nome: 'Elizabeth Scott', origem: 'EUA, 1917–1988',
     feito: 'Levou a estatística à astronomia e mediu a desigualdade salarial entre professoras e professores.',
     wikipedia: 'https://en.wikipedia.org/wiki/Elizabeth_Scott_(mathematician)',
+    pagina: { url: 'https://statistics.berkeley.edu/150w/betty-scott',
+      nome: 'Berkeley', texto: 'Perfil no departamento de estatística de Berkeley', lingua: 'inglês' },
+    foto: { src: 'fotos/elizabeth-scott.jpg',
+      autor: 'Departamento de Estatística da Universidade da Califórnia em Berkeley', licenca: 'reprodução com crédito',
+      fonte: 'https://astro.berkeley.edu/about/150-years-women-berkeley-astronomy-early-stars/elizabeth-leonard-scott-1917%E2%80%931988' },
   },
   16: {
     nome: 'Hirotugu Akaike', origem: 'Japão, 1927–2009',
     feito: 'Criou o critério de informação de Akaike (AIC), usado para comparar modelos.',
     wikipedia: 'https://en.wikipedia.org/wiki/Hirotugu_Akaike',
-    foto: { src: 'fotos/hirotugu-akaike.jpg', luz: 1.2,
-      autor: 'The Institute of Statistical Mathematics', licenca: 'CC BY-SA 4.0',
-      fonte: 'https://commons.wikimedia.org/wiki/File:Akaike.jpg' },
+    foto: { src: 'fotos/hirotugu-akaike.jpg',
+      autor: 'Fundação Inamori, retrato oficial do Prêmio Kyoto, 2006', licenca: 'reprodução com crédito',
+      fonte: 'https://www.kyotoprize.org/en/laureates/hirotugu_akaike/' },
   },
   17: {
     nome: 'Katherine Johnson', origem: 'EUA, 1918–2020',
@@ -136,34 +167,59 @@ window.LAB_HOMENAGEADOS = {
   18: {
     nome: 'Pimentel Gomes', origem: 'Brasil, 1921–2004',
     feito: 'Frederico Pimentel Gomes, referência da estatística experimental na agronomia, na Esalq.',
+    pagina: { url: 'https://www.esalq.usp.br/dvcomun/sites/default/files/esalq-noticias/pdf/EN-3.pdf#page=8',
+      nome: 'ESALQ', texto: 'Perfil no boletim da ESALQ (PDF)', lingua: 'português' },
+    foto: { src: 'fotos/pimentel-gomes.jpg',
+      autor: 'Paulo Airton Soares da Silva / Assessoria de Comunicação da ESALQ, 2004', licenca: 'reprodução com crédito',
+      fonte: 'https://www.esalq.usp.br/dvcomun/sites/default/files/esalq-noticias/pdf/EN-3.pdf#page=8' },
   },
   19: {
     nome: 'Pilar Iglesias', origem: 'Chile, 1960–2007',
     feito: 'Líder da estatística bayesiana na América Latina; dá nome a um prêmio internacional da área.',
+    pagina: { url: 'https://bayesian.org/project/pilar-iglesias-travel-award/',
+      nome: 'ISBA', texto: 'Página do prêmio da ISBA que leva o nome dela', lingua: 'inglês' },
+    foto: { src: 'fotos/pilar-iglesias.jpg', luz: 1.3,
+      autor: 'autor não identificado; publicada pela Faculdade de Matemática da PUC do Chile', licenca: 'reprodução com crédito',
+      fonte: 'https://www.mat.uc.cl/noticias/2007-03-03/fallecimiento-de-la-profesora-pilar-loreto-iglesias-zuazola.html' },
   },
   20: {
     nome: 'Al-Kindi', origem: 'Iraque, século IX',
     feito: 'Usou a frequência das letras para decifrar mensagens, um dos usos mais antigos da estatística.',
     wikipedia: 'https://en.wikipedia.org/wiki/Al-Kindi',
-    foto: { src: 'fotos/al-kindi.jpg',
-      autor: 'selo dos correios do Iraque, 1962', licenca: 'domínio público',
-      fonte: 'https://commons.wikimedia.org/wiki/File:Stamp_IQ_1962_6f.jpg' },
+    foto: { src: 'fotos/al-kindi.jpg', contraste: 1.2,
+      autor: 'desenho de Muntadher Saleh, 2023 (retrato imaginado: não há imagem de época)', licenca: 'CC BY-SA 4.0',
+      fonte: 'https://commons.wikimedia.org/wiki/File:Al-Kindi.jpg' },
   },
   21: {
     nome: 'Betty Allan', origem: 'Austrália, 1905–1952',
     feito: 'Primeira estatística da agência científica australiana.',
     wikipedia: 'https://en.wikipedia.org/wiki/Betty_Allan',
+    pagina: { url: 'https://adb.anu.edu.au/biography/allan-frances-elizabeth-betty-9330',
+      nome: 'Dicionário biográfico', texto: 'Verbete no Dicionário Australiano de Biografia', lingua: 'inglês' },
+    foto: { src: 'fotos/betty-allan.jpg',
+      autor: 'autor desconhecido, acervo da CSIRO, até 1952', licenca: 'domínio público na Austrália',
+      fonte: 'https://csiropedia.csiro.au/Allan-Frances-Elizabeth/' },
   },
   // Bancada D
   22: {
     nome: 'Dionne Price', origem: 'EUA, 1971–2024',
     feito: 'Bioestatística; primeira pessoa negra a presidir a American Statistical Association.',
     wikipedia: 'https://en.wikipedia.org/wiki/Dionne_Price',
+    pagina: { url: 'https://asabiopreport.substack.com/p/remembering-dr-dionne-price-and-her',
+      nome: 'ASA', texto: 'Homenagem dos colegas, na seção biofarmacêutica da ASA', lingua: 'inglês' },
+    foto: { src: 'fotos/dionne-price.jpg',
+      autor: 'autor não identificado; publicada pela Royal Statistical Society, 2024', licenca: 'reprodução com crédito',
+      fonte: 'https://rss.org.uk/news-publication/news-publications/2024/general-news/dionne-price,-1971-2024/' },
   },
   23: {
     nome: 'John Tukey', origem: 'EUA, 1915–2000',
     feito: 'Pai da análise exploratória de dados; criou o boxplot.',
     wikipedia: 'https://en.wikipedia.org/wiki/John_Tukey',
+    pagina: { url: 'https://www.princeton.edu/news/2000/07/28/statistician-john-w-tukey-dies',
+      nome: 'Princeton', texto: 'Obituário da Universidade de Princeton', lingua: 'inglês' },
+    foto: { src: 'fotos/john-tukey.jpg',
+      autor: 'autor não identificado; reproduzida do arquivo MacTutor, da Universidade de St Andrews', licenca: 'reprodução com crédito',
+      fonte: 'https://mathshistory.st-andrews.ac.uk/Biographies/Tukey/pictdisplay/' },
   },
   24: {
     nome: 'Atinuke Adebanji', origem: 'Nigéria e Gana, contemporânea',
@@ -177,7 +233,7 @@ window.LAB_HOMENAGEADOS = {
     nome: 'Pao-Lu Hsu', origem: 'China, 1910–1970',
     feito: 'Fundador da probabilidade e da estatística modernas na China.',
     wikipedia: 'https://en.wikipedia.org/wiki/Pao-Lu_Hsu',
-    foto: { src: 'fotos/pao-lu-hsu.jpg',
+    foto: { src: 'fotos/pao-lu-hsu.jpg', luz: 1.25, contraste: 1.1,
       autor: 'autor desconhecido, até 1963', licenca: 'domínio público',
       fonte: 'https://commons.wikimedia.org/wiki/File:%E8%A8%B1%E5%AF%B6%E9%A8%84.jpg' },
   },
@@ -193,7 +249,7 @@ window.LAB_HOMENAGEADOS = {
     nome: 'Ross Ihaka', origem: 'Nova Zelândia, contemporâneo',
     feito: 'Cocriador do R, a linguagem da estatística; de ascendência maori.',
     wikipedia: 'https://en.wikipedia.org/wiki/Ross_Ihaka',
-    foto: { src: 'fotos/ross-ihaka.jpg', luz: 1.25,
+    foto: { src: 'fotos/ross-ihaka.jpg', luz: 1.45,
       autor: 'Kristina D. C. Hoeppner, 2010', licenca: 'CC BY-SA 2.0',
       fonte: 'https://commons.wikimedia.org/wiki/File:Ross_Ihaka_(5189180796).jpg' },
   },

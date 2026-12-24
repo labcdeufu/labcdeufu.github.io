@@ -118,7 +118,7 @@ test('o link e o retrato de quem dá nome a um computador estão completos', () 
   const vm = require('node:vm');
   const mundo = { window: {} };
   vm.runInNewContext(ler('js/homenageados.js'), mundo);
-  const licencas = ['domínio público', 'uso livre com atribuição', 'CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-SA 2.0'];
+  const licencas = ['domínio público', 'domínio público na Austrália', 'reprodução com crédito', 'uso livre com atribuição', 'CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-SA 2.0'];
   const usadas = new Set();
   for (const [numero, quem] of Object.entries(mundo.window.LAB_HOMENAGEADOS)) {
     const de = `do computador ${numero}`;
@@ -128,6 +128,14 @@ test('o link e o retrato de quem dá nome a um computador estão completos', () 
       assert.ok(lingua, `língua da Wikipédia ${de}`);
       assert.ok(quem.wikipedia.startsWith(`https://${lingua}.wikipedia.org/wiki/`), `endereço da Wikipédia ${de}`);
     } else assert.equal(quem.wikipediaEm, undefined, `língua sem link ${de}`);
+    // Outra página sobre a pessoa: endereço seguro, nome curto para a galeria, descrição para a ficha e a língua.
+    if (quem.pagina) {
+      const { url, nome, texto, lingua } = quem.pagina;
+      assert.match(url, /^https:\/\/[\w.-]+\/\S+$/, `endereço da página ${de}`);
+      assert.ok(nome && nome.length <= 24 && texto && !/\.$/.test(texto), `nome e descrição da página ${de}`);
+      assert.ok(['inglês', 'português', 'espanhol'].includes(lingua), `língua da página ${de}`);
+    }
+    assert.ok(quem.wikipedia || quem.pagina, `ninguém fica sem link: falta o ${de}`);
     if (!quem.foto) continue;
     // Toda foto traz o crédito que a licença pede, e o recorte do rosto cabe dentro dela.
     const { src, proporcao, recorte, autor, licenca, fonte } = quem.foto;
@@ -137,7 +145,7 @@ test('o link e o retrato de quem dá nome a um computador estão completos', () 
     usadas.add(src);
     assert.ok(typeof autor === 'string' && autor.trim(), `autor da foto ${de}`);
     assert.ok(licencas.includes(licenca), `licença da foto ${de}`);
-    assert.ok(fonte.startsWith('https://commons.wikimedia.org/wiki/File:'), `página da foto ${de}`);
+    assert.match(fonte, /^https:\/\/[\w.-]+\/\S+$/, `página de onde veio a foto ${de}`);
     if (recorte) {
       const [x, y, lado] = recorte;
       assert.ok(proporcao > 0 && lado > 0 && x >= 0 && y >= 0, `recorte da foto ${de}`);
@@ -152,5 +160,5 @@ test('o mapa mostra o retrato, o link da Wikipédia e os créditos das fotos', (
   const mapa = ler('js/mapa.js');
   for (const trecho of ["rel: 'noopener'", "target: '_blank'", 'Créditos das fotos', 'foto.autor', 'foto.fonte', 'sem-foto']) assert.ok(mapa.includes(trecho), trecho);
   const css = ler('css/estilo.css');
-  for (const classe of ['.retrato', '.mapa-pessoa', '.mapa-wiki', '.mapa-creditos', '.ficha-wiki']) assert.ok(css.includes(`${classe} {`), classe);
+  for (const classe of ['.retrato', '.mapa-pessoa', '.mapa-wiki', '.mapa-pagina', '.mapa-creditos', '.ficha-wiki']) assert.ok(css.includes(`${classe} {`), classe);
 });

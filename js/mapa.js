@@ -92,6 +92,14 @@
       texto(lingua), h('span', { 'aria-hidden': 'true' }, ' ↗'));
   }
 
+  /** O link para outra página boa sobre a pessoa: um perfil, um obituário, o lugar onde trabalhou. */
+  function pagina(quem, classe, texto) {
+    const p = quem && quem.pagina;
+    if (!p) return null;
+    return h('a', { class: classe, href: p.url, target: '_blank', rel: 'noopener', hreflang: SIGLAS[p.lingua] || 'en', 'aria-label': `${quem.nome}: ${p.texto}, em ${p.lingua} (abre em outra aba)` },
+      texto(p), h('span', { 'aria-hidden': 'true' }, '\u00a0↗'));
+  }
+
   /* ---------- A sala ---------- */
 
   function sala() {
@@ -151,6 +159,7 @@
       quem && h('p', { class: 'ficha-homenagem' }, h('span', {}, quem.origem), quem.feito),
       // Só a ficha fixa pega cliques: é nela que o link aparece.
       fixa && wikipedia(quem, 'ficha-wiki', (lingua) => `Ler na Wikipédia (em ${lingua})`),
+      fixa && pagina(quem, 'ficha-wiki', (p) => p.texto + (p.lingua === 'português' ? '' : ` (em ${p.lingua})`)),
       situacao(m) && h('p', { class: 'ficha-situacao' + (parada(m) ? ' parada' : '') }, situacao(m), parada(m) && m.aviso ? h('span', {}, m.aviso) : null),
       dadosDaMaquina.length > 0 && h('ul', { class: 'ficha-dados' }, ...dadosDaMaquina.map(([nome, campo]) => h('li', {}, h('span', {}, nome), h('strong', {}, m[campo])))),
       fixa && h('a', { class: 'leve ficha-avisar', href: '#fale' }, 'Avisar um problema'),
@@ -286,7 +295,7 @@
     const cartao = h('div', { class: 'mapa-pessoa' + (parada(q.m) ? ' parada' : '') },
       h('span', { class: 'mapa-rosto' }, retrato(q.m), h('span', { class: 'mapa-numero', 'aria-hidden': 'true' }, String(q.m.numero))),
       botao,
-      h('p', { class: 'mapa-pessoa-linha' }, origem(quem), wikipedia(quem, 'mapa-wiki', (lingua) => (lingua === 'inglês' ? 'Wikipedia' : `Wikipédia (${SIGLAS[lingua] || lingua})`))));
+      h('p', { class: 'mapa-pessoa-linha' }, origem(quem), wikipedia(quem, 'mapa-wiki', (lingua) => (lingua === 'inglês' ? 'Wikipedia' : `Wikipédia (${SIGLAS[lingua] || lingua})`)), pagina(quem, 'mapa-wiki mapa-pagina', (p) => p.nome)));
     const acender = (sim) => q.g.classList.toggle('realce', sim);
     cartao.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') acender(true); });
     cartao.addEventListener('pointerleave', () => acender(false));
@@ -315,10 +324,12 @@
     const fora = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener' }, texto);
     return h('details', { class: 'mapa-creditos' },
       h('summary', {}, 'Créditos das fotos'),
-      h('p', {}, 'As fotos vêm do Wikimedia Commons; foram recortadas, reduzidas e são exibidas em dois tons de azul. Quem aparece só com as iniciais ainda não tem um retrato de uso livre.'),
+      h('p', {}, 'Parte dos retratos é de uso livre e vem quase toda do Wikimedia Commons. Os demais são reproduzidos como homenagem, sem fim comercial, com o crédito de quem os fez ou publicou. Todos foram recortados, reduzidos e são exibidos em dois tons de azul.'
+        + (comNome.some((q) => !homenagem(q.m).foto) ? ' Quem aparece só com as iniciais ainda não tem retrato.' : '')),
+      h('p', {}, 'Se você tem os direitos de alguma destas fotos e prefere que ela saia, ou tem um retrato melhor para oferecer, escreva para ', h('a', { href: 'mailto:lab.cde@ime.ufu.br' }, 'lab.cde@ime.ufu.br'), '.'),
       h('ul', {}, ...comFoto.map((q) => {
         const quem = homenagem(q.m), foto = quem.foto;
-        return h('li', {}, h('strong', {}, quem.nome), `: ${foto.autor}. `, LICENCAS[foto.licenca] ? fora(LICENCAS[foto.licenca], foto.licenca) : foto.licenca[0].toUpperCase() + foto.licenca.slice(1), '. ', fora(foto.fonte, 'Arquivo original'), '.');
+        return h('li', {}, h('strong', {}, quem.nome), `: ${foto.autor}. `, LICENCAS[foto.licenca] ? fora(LICENCAS[foto.licenca], foto.licenca) : foto.licenca[0].toUpperCase() + foto.licenca.slice(1), '. ', fora(foto.fonte, foto.fonte.includes('commons.wikimedia.org') ? 'Arquivo original' : 'Página de origem'), '.');
       })));
   }
 
@@ -332,7 +343,7 @@
       h('div', { class: 'mapa-nomes-topo' },
         h('div', {},
           h('h3', {}, 'Quem dá nome a cada computador'),
-          h('p', { class: 'mapa-nomes-nota' }, 'Escolha uma pessoa para ver o computador dela na planta. Os links levam à Wikipédia em inglês.')),
+          h('p', { class: 'mapa-nomes-nota' }, 'Escolha uma pessoa para ver o computador dela na planta. Os links levam à Wikipédia em inglês e a outras páginas sobre a pessoa.')),
         professor.length ? h('div', { class: 'mapa-professor' }, h('p', {}, 'Mesa do professor'), ...professor.map(itemDaLista)) : null),
       h('div', { class: 'mapa-bancadas' }, ...Object.keys(BANCADAS).filter((letra) => daBancada(letra).length).map((letra) =>
         h('div', { class: 'mapa-bancada' },
