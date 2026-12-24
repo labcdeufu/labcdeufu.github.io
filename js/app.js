@@ -388,8 +388,13 @@
     $('janela-corpo').replaceChildren(conteudo);
     if (!$('janela').open) $('janela').showModal();
     conteudo.querySelector('input, .forte')?.focus();
+    // A janela abre do começo, mesmo quando o primeiro campo fica depois de uma lista longa.
+    $('janela-corpo').scrollTop = 0;
   }
   const fechar = () => $('janela').close();
+
+  /** Fim de uma janela: fica preso embaixo enquanto o resto rola, para o botão nunca sumir. */
+  const fim = (...filhos) => el('div', { class: 'fim' }, ...filhos);
 
   /** Formulário que trava o botão enquanto envia e mostra o erro no lugar. */
   function formulario(botao, enviar, ...campos) {
@@ -407,7 +412,7 @@
           erro.hidden = false;
         } finally { enviarBotao.disabled = false; }
       },
-    }, ...campos, erro, el('div', { class: 'acoes' }, enviarBotao));
+    }, ...campos, fim(erro, el('div', { class: 'acoes' }, enviarBotao)));
     return f;
   }
 
@@ -511,7 +516,7 @@
       el('ul', { class: 'itens' }, ...r.criadas.map((c) => el('li', {}, descrever(c)))),
       r.pulados.length > 0 && el('p', { class: 'nota' }, 'Datas não reservadas: ' + r.pulados.map((p) => `${curta(p.data)} (${p.motivo})`).join(', ') + '.'),
       el('p', {}, 'A confirmação também vai para o seu e-mail.'),
-      el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'forte', onclick: fechar }, 'Fechar'))));
+      fim(el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'forte', onclick: fechar }, 'Fechar')))));
   }
 
   function janelaMinhas() {

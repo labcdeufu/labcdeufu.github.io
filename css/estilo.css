@@ -220,10 +220,26 @@ form label > textarea { display: block; width: 100%; min-width: 0; min-height: 8
 .selecao .leve { background: transparent; color: #fff; border-color: #ffffff66; } .selecao .leve:hover { border-color: #fff; }
 button:disabled { opacity: .6; cursor: wait; }
 
-/* Janelas */
-dialog { width: min(34rem, 100% - 1.5rem); max-height: calc(100dvh - 2rem); border: 0; border-radius: 22px; padding: 1.6rem; color: inherit; background: #fff; box-shadow: 0 24px 70px #0e133059; }
+/* Janelas: o título fica parado, o corpo rola por dentro e o botão do fim continua à vista. A página de trás não rola. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+dialog { --cima: 1.6rem; --lado: 1.6rem; --baixo: 1.6rem; width: min(34rem, 100% - 1.5rem); max-height: calc(100dvh - 2rem); border: 0; border-radius: 22px; padding: 0; overflow: hidden; color: inherit; background: #fff; box-shadow: 0 24px 70px #0e133059; }
+dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: #0e133099; }
-.janela-topo { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1rem; }
+.janela-topo { flex: none; display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: var(--cima) var(--lado) 1rem; }
+#janela-corpo { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-bottom: 6.5rem; padding: 0 var(--lado); }
+#janela-corpo > * { padding-bottom: var(--baixo); }
+#janela-corpo > :has(> .fim:last-child) { padding-bottom: 0; }
+.fim { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+dialog .fim { position: sticky; bottom: 0; margin-inline: calc(-1 * var(--lado)); padding: .5rem var(--lado) var(--baixo); background: #fff; }
+dialog .fim::before { content: ""; position: absolute; inset: auto 0 100%; height: 1rem; background: linear-gradient(#fff0, #fff); pointer-events: none; }
+dialog .fim .erro { max-height: 30dvh; overflow-y: auto; }
+@media (pointer: fine) {
+  /* Com mouse, a barra de rolagem fica sempre visível quando há mais conteúdo. */
+  #janela-corpo::-webkit-scrollbar { width: 14px; }
+  #janela-corpo::-webkit-scrollbar-track { margin-bottom: 12px; }
+  #janela-corpo::-webkit-scrollbar-thumb { background: var(--contorno); border: 4px solid #fff; border-radius: 99px; }
+  #janela-corpo::-webkit-scrollbar-thumb:hover { background: var(--grafite); }
+}
 .janela-topo h2 { font-size: 1.4rem; font-weight: 600; padding-top: .2rem; }
 .fechar { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: 50%; background: var(--papel); font-size: 1.4rem; line-height: 1; transition: background .15s; }
 .fechar:hover { background: var(--nevoa); }
@@ -320,7 +336,7 @@ form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem
   .selecao p { flex-basis: 100%; padding: 0 .35rem .15rem; }
   .selecao .forte { flex: 1; }
   .forte, .leve, .perigo { min-height: 3.1rem; }
-  dialog { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 94dvh; padding: 1.4rem 1.1rem max(1.25rem, env(safe-area-inset-bottom)); }
+  dialog { --cima: 1.4rem; --lado: 1.1rem; --baixo: max(1.25rem, env(safe-area-inset-bottom)); width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 94dvh; }
   dialog input:not([type="radio"], [type="checkbox"]) { min-height: 3.1rem; }
   dialog .acoes > button { flex: 1 1 100%; }
   .fechar { width: 2.75rem; height: 2.75rem; }
