@@ -221,6 +221,30 @@
     marcar(aberta.g, false);
     aberta = null;
     ficha.classList.remove('visivel', 'fixa');
+    // Fechada a ficha, o endereço deixa de apontar para o computador: o mesmo link volta a abri-la.
+    if (ENDERECO.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  /* ---------- O endereço de cada computador ---------- */
+
+  // labcdeufu.github.io/#pc-21 abre a ficha do computador 21 (#pc-P, a do professor).
+  // É o endereço do QR code das etiquetas coladas nas máquinas.
+  const ENDERECO = /^#pc-(\d+|p)$/i;
+
+  function abrirDoEndereco() {
+    const achado = ENDERECO.exec(location.hash);
+    const q = achado && quadrinhos.find((x) => String(x.m.numero).toUpperCase() === achado[1].toUpperCase());
+    if (!q) return;
+    foco(q.g);
+    abrir(q.m, q.g, true);
+    // Quem chega pelo QR abre a página do zero: a agenda carrega em seguida e empurra o mapa para baixo.
+    // Enquanto a pessoa não mexe na página, a ficha é trazida de volta à tela.
+    const seguir = new ResizeObserver(() => { if (aberta && aberta.g === q.g) { posicionar(); trazerParaATela(); } });
+    const GESTOS = ['pointerdown', 'wheel', 'keydown', 'touchstart'];
+    const parar = () => { seguir.disconnect(); GESTOS.forEach((gesto) => removeEventListener(gesto, parar)); };
+    seguir.observe(document.body);
+    GESTOS.forEach((gesto) => addEventListener(gesto, parar, { passive: true }));
+    setTimeout(parar, 20000);
   }
 
   /** Leva ao formulário "Fale com o laboratório" já dizendo de qual computador se trata. */
@@ -383,6 +407,8 @@
   });
   addEventListener('resize', posicionar);
   addEventListener('scrollend', posicionar); // depois de rolar, a ficha escolhe de novo o lado em que cabe
+  addEventListener('hashchange', abrirDoEndereco);
+  abrirDoEndereco();
 
   const daTurma = dados.maquinas.filter((m) => !doProfessor(m) && posicao(m));
   const comSituacao = daTurma.some((m) => m.situacao);

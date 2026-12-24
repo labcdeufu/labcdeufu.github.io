@@ -20,5 +20,6 @@ const html = ler('index.html')
   .replace('<body>', () => '<body>\n<p style="margin:0;padding:.6rem 1rem;background:#ffc629;color:#0e1330" role="status">Demonstração: nada é gravado nem enviado. Entre com professor@exemplo.br ou, como coordenação, com lab.cde@ime.ufu.br.<strong id="demo-codigo"></strong></p>')
   .replace(/<script src="js\/config.js[^>]*><\/script>/, () => `<script>${seguro(ler('testes/google-falso.js'))}</script><script>${seguro(demo)}</script>`)
   .replace(/<script src="js\/app.js[^>]*><\/script>/, () => `<script>${seguro(ler('js/app.js'))}</script>`)
-  .replace(/<script src="js\/simulacao.js[^>]*><\/script>/, () => `<script>${seguro(ler('js/simulacao.js'))}</script>`);
+  .replace(/<script src="js\/simulacao.js[^>]*><\/script>/, () => `<script>${seguro(ler('js/simulacao.js'))}</script>`)
+  .replace(/<script src="js\/letreiro.js[^>]*><\/script>/, () => `<script defer src="data:text/javascript;base64,${Buffer.from(ler('js/letreiro.js')).toString('base64')}"></script>`);
 writeFileSync(process.argv[2], html);

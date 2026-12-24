@@ -1,2 +1,4 @@
-# O inventário das máquinas tem número de série e patrimônio: fica fora do site.
+# O inventário das máquinas tem número de série, patrimônio, endereços de rede e nomes de contas:
+# fica fora do site, e a pasta da coleta completa também.
 inventario*.csv
+coletas/

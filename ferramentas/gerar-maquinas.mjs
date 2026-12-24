@@ -3,8 +3,13 @@
 //
 // Do inventário, só vão para o site: número, nome, lugar na sala, modelo, processador, memória, disco
 // e sistemas. Número de série, patrimônio, endereço de rede e observações do técnico ficam de fora.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+//
+// Se houver uma pasta "coletas" ao lado do inventário (a coleta completa de cada computador), entra
+// também o resumo dos programas de cada sistema: nome, versão e em quantas máquinas. Dessa pasta só
+// são abertos coleta.csv e ferramentas.csv, e deles só saem a data, o nome e a versão dos programas;
+// contas, caminhos, série e rede não vão para o site.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
@@ -13,6 +18,12 @@ const BANCADAS = ['A', 'B', 'C', 'D'];
 const VAZIO = /^(to be filled by o\.?e\.?m\.?|default string|system serial number|system product name|system manufacturer|system version|not specified|not applicable|none|n\/a|unknown|invalid|0+)$/i;
 const util = (v) => (VAZIO.test(v) ? '' : v);
 const onde = (m) => (m.bancada === 'P' ? 'mesa do professor' : `bancada ${m.bancada}, lugar ${m.lugar}`);
+const SISTEMAS = [['windows', 'Windows'], ['linux', 'Linux']];
+/** Os nomes que os scripts dão às ferramentas, na ordem em que o site as mostra. Só estes vão para o site. */
+export const FERRAMENTAS = ['R', 'RStudio', 'RStudio Server', 'Rtools', 'Python', 'Anaconda', 'Miniconda', 'Miniforge', 'Conda', 'Jupyter', 'JupyterLab', 'Jupyter Notebook', 'Julia', 'Octave', 'pdfLaTeX', 'XeLaTeX', 'Git', 'VS Code', 'Java', 'GCC', 'G++', 'GFortran', 'Make', 'LibreOffice', 'Microsoft Office', 'SAS', 'SPSS', 'Stata', 'MATLAB', 'QGIS', 'Docker', 'Firefox', 'Google Chrome', 'Chromium', 'Microsoft Edge', 'Brave'];
+// A versão vai para o site: só letras, números e a pontuação comum de versões. O que não couber nisso
+// (um caminho, um endereço, uma mensagem de erro) fica de fora, e o programa aparece sem versão.
+const versaoPublica = (v) => (/^[\p{L}\p{N}][\p{L}\p{N} .,_+()-]{0,59}$/u.test(v) ? v : '');
 
 /** Lê o CSV dos scripts: campos separados por ponto e vírgula, entre aspas, com ou sem a marca de UTF-8. */
 export function lerCsv(texto) {
@@ -78,7 +89,8 @@ function linuxCurto(s) {
 /**
  * Junta os registros do inventário em uma máquina por lugar.
  * anterior: as máquinas que o site já mostra, para manter quem estava "em manutenção".
- * Devolve { maquinas, avisos, erros, observacoes }; com erros, nada deve ser gravado.
+ * Devolve { maquinas, avisos, erros, observacoes, coletas }; com erros, nada deve ser gravado.
+ * coletas diz, para cada máquina, a data do registro que vale em cada sistema (veja lerColetas).
  */
 export function montar(registros, { lugares = 7, anterior = [] } = {}) {
   const avisos = [];
@@ -135,6 +147,7 @@ export function montar(registros, { lugares = 7, anterior = [] } = {}) {
   // 4. Uma ficha por lugar: o valor mais recente de cada campo.
   const antes = new Map(anterior.map((m) => [m.bancada === 'P' ? 'P' : m.bancada + m.lugar, m]));
   const observacoes = [];
+  const datas = new Map();
   const lista = [...porLugar.values()].map((grupo) => {
     const junto = {};
     for (const r of grupo) for (const [campo, valor] of Object.entries(r)) if (valor !== '' && valor != null) junto[campo] = valor;
@@ -150,6 +163,7 @@ export function montar(registros, { lugares = 7, anterior = [] } = {}) {
     if (nomes.length > 1) avisos.push(`Na ${onde(junto)} o nome da máquina muda de um sistema para o outro (${nomes.join(' e ')}): ficou "${junto.nome}".`);
     for (const texto of new Set(grupo.map((r) => r.observacao).filter(Boolean))) observacoes.push(`${onde(junto)}: ${texto}`);
     if (junto.bancada !== 'P' && junto.lugar > lugares) avisos.push(`A ${onde(junto)} passa dos ${lugares} lugares por bancada que o mapa desenha: o computador só aparece depois de ajustar o desenho.`);
+    datas.set(junto.chave, { windows: win ? win.data || '' : null, linux: lin ? lin.data || '' : null });
     const era = antes.get(junto.chave);
     return {
       numero: junto.numero || '',
@@ -195,13 +209,133 @@ export function montar(registros, { lugares = 7, anterior = [] } = {}) {
     if (/^\d+$/.test(limpa.numero)) limpa.numero = Number(limpa.numero);
     return limpa;
   });
-  return { maquinas, avisos, erros, observacoes };
+  // A coleta completa que vale em cada lugar é a que foi feita junto com o registro mais recente de cada
+  // sistema: a pasta leva o lugar e o sistema no nome, e o coleta.csv repete a data do registro.
+  const coletas = lista.map((m) => {
+    const lugar = m.bancada === 'P' ? 'P' : m.bancada + m.lugar;
+    return { lugar, onde: onde(m), ...datas.get(lugar) };
+  });
+  return { maquinas, avisos, erros, observacoes, coletas };
 }
 
-/** O texto de js/maquinas.js. */
-export function escrever(maquinas) {
+/**
+ * Lê as coletas completas (a pasta "coletas", ao lado do inventário) e resume os programas por sistema.
+ * coletas: o que montar() devolve.
+ * De cada coleta só são lidos coleta.csv (a data e os avisos) e ferramentas.csv (o nome e a versão); os
+ * outros arquivos têm série, rede, contas e caminhos, e ficam onde estão.
+ * Devolve { programas, avisos }; programas é null quando nenhuma coleta pôde ser usada.
+ */
+export function lerColetas(pasta, coletas) {
+  const ler = (arquivo) => { try { return lerCsv(readFileSync(arquivo, 'utf8')); } catch { return null; } };
+  const usadas = new Set();
+  const faltam = [];
+  const paradas = [];
+  const deOutroRegistro = [];
+  const comAvisos = [];
+  const foraDaLista = new Set();
+  const diferencas = [];
+  const programas = {};
+
+  for (const [sistema, nomeDoSistema] of SISTEMAS) {
+    // 1. As coletas deste sistema que valem: completas e feitas junto com o registro em uso.
+    const lidas = [];
+    for (const c of coletas) {
+      if (c[sistema] == null) continue;
+      const nome = `${c.lugar}-${sistema}`;
+      usadas.add(nome);
+      const resumo = ler(join(pasta, nome, 'coleta.csv'));
+      if (!resumo) { faltam.push(nome); continue; }
+      const data = resumo.find((l) => l.campo === 'data')?.valor;
+      if (!data) { paradas.push(nome); continue; }
+      if (data !== c[sistema]) { deOutroRegistro.push(nome); continue; }
+      const quantos = resumo.filter((l) => l.campo === 'aviso').length;
+      if (quantos) comAvisos.push(`${nome} (${quantos})`);
+      const itens = new Map();
+      for (const f of ler(join(pasta, nome, 'ferramentas.csv')) || []) {
+        if (!FERRAMENTAS.includes(f.ferramenta)) {
+          if (f.ferramenta) foraDaLista.add(f.ferramenta);
+          continue;
+        }
+        if (!itens.has(f.ferramenta)) itens.set(f.ferramenta, new Set());
+        itens.get(f.ferramenta).add(versaoPublica(f.versao || ''));
+      }
+      // Com alguma versão conhecida, a entrada sem versão do mesmo programa não acrescenta nada.
+      for (const versoes of itens.values()) if (versoes.size > 1) versoes.delete('');
+      lidas.push({ lugar: c.lugar, data, itens });
+    }
+    if (!lidas.length) continue;
+
+    // 2. Em quantas máquinas está cada programa, versão por versão.
+    const conta = new Map();
+    for (const { lugar, itens } of lidas) {
+      for (const [nome, versoes] of itens) {
+        if (!conta.has(nome)) conta.set(nome, new Map());
+        for (const versao of versoes) {
+          if (!conta.get(nome).has(versao)) conta.get(nome).set(versao, []);
+          conta.get(nome).get(versao).push(lugar);
+        }
+      }
+    }
+    const lista = [];
+    for (const nome of FERRAMENTAS) {
+      if (!conta.has(nome)) continue;
+      const linhas = [...conta.get(nome)].sort(([a, lugaresA], [b, lugaresB]) => lugaresB.length - lugaresA.length || b.localeCompare(a, 'pt-BR', { numeric: true }));
+      for (const [versao, lugares] of linhas) lista.push(versao ? { nome, versao, maquinas: lugares.length } : { nome, maquinas: lugares.length });
+
+      // 3. O que não está igual na sala toda, para a coordenação conferir.
+      const sem = lidas.filter((l) => !l.itens.has(nome)).map((l) => l.lugar);
+      const com = lidas.length - sem.length;
+      if (sem.length && com >= sem.length) diferencas.push(`No ${nomeDoSistema}, ${nome} não foi encontrado em: ${sem.join(', ')}.`);
+      if (linhas.some(([, lugares]) => lugares.length < com)) {
+        const quais = linhas.map(([versao, lugares]) => `${versao || 'sem versão'} (${lugares.length <= 3 ? lugares.join(', ') : `${lugares.length} máquinas`})`);
+        diferencas.push(`No ${nomeDoSistema}, ${nome} não está na mesma versão em todas as máquinas: ${quais.join('; ')}.`);
+      }
+    }
+    const dias = lidas.map((l) => l.data.slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    programas[sistema] = { maquinas: lidas.length, ...(dias.length ? { data: dias.at(-1) } : {}), lista };
+  }
+
+  let sobram = [];
+  try {
+    sobram = readdirSync(pasta, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.') && !usadas.has(d.name)).map((d) => d.name).sort();
+  } catch { /* a pasta não pôde ser listada: segue sem esta conferência */ }
+
+  const avisos = [];
+  if (faltam.length) avisos.push(`Sem coleta completa (ficam fora do resumo dos programas): ${faltam.join(', ')}.`);
+  if (paradas.length) avisos.push(`Coleta completa interrompida, não usada: ${paradas.join(', ')}.`);
+  if (deOutroRegistro.length) avisos.push(`A coleta completa não é a do registro mais recente do lugar, e não foi usada: ${deOutroRegistro.join(', ')}. Para completar, rode o script de novo nesses computadores.`);
+  if (sobram.length) avisos.push(`Pastas de coleta sem registro em uso no inventário, não usadas: ${sobram.join(', ')}.`);
+  if (comAvisos.length) avisos.push(`Coletas em que algum item não pôde ser lido (entre parênteses, quantos; os detalhes estão no coleta.csv de cada pasta): ${comAvisos.join(', ')}.`);
+  if (foraDaLista.size) avisos.push(`Ferramentas com nome fora da lista do site, não usadas: ${[...foraDaLista].sort().join(', ')}.`);
+  avisos.push(...diferencas);
+  return { programas: Object.keys(programas).length ? programas : null, avisos };
+}
+
+/**
+ * O texto de js/maquinas.js.
+ * programas: o resumo que lerColetas() devolve; sem ele, o arquivo sai como sempre saiu.
+ */
+export function escrever(maquinas, programas = null) {
   const valor = (v) => (typeof v === 'number' ? String(v) : `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`);
-  const ficha = (m) => `    { ${Object.entries(m).map(([campo, v]) => `${campo}: ${valor(v)}`).join(', ')} },`;
+  const campos = (objeto) => Object.entries(objeto).map(([campo, v]) => `${campo}: ${valor(v)}`).join(', ');
+  const ficha = (m) => `    { ${campos(m)} },`;
+  const temProgramas = Boolean(programas && Object.keys(programas).length);
+  const explicacao = !temProgramas ? '' : `//
+// "programas" resume a coleta completa de cada sistema (windows, linux):
+//   maquinas  quantas máquinas tiveram a coleta lida
+//   data      o dia da coleta mais recente
+//   lista     cada programa encontrado, com a versão e em quantas dessas máquinas ele está; um
+//             programa em duas versões aparece em duas linhas
+`;
+  const resumo = !temProgramas ? '' : `  programas: {
+${Object.entries(programas).map(([sistema, { lista, ...resto }]) => `    ${sistema}: {
+${Object.entries(resto).map(([campo, v]) => `      ${campo}: ${valor(v)},`).join('\n')}
+      lista: [
+${lista.map((p) => `        { ${campos(p)} },`).join('\n')}
+      ],
+    },`).join('\n')}
+  },
+`;
   return `// Computadores do laboratório, para o mapa da sala (js/mapa.js).
 //
 // Gerado por ferramentas/gerar-maquinas.mjs a partir do inventário feito na sala.
@@ -216,12 +350,12 @@ export function escrever(maquinas) {
 //   lugar     1 em diante, contando a partir das janelas (a mesa do professor não tem lugar)
 //   situacao  'ok' ou 'manutencao'; em manutenção, "aviso" diz o que houve
 //   modelo, processador, memoria, disco, sistema   a configuração
-window.LAB_MAQUINAS = {
+${explicacao}window.LAB_MAQUINAS = {
   provisorio: false,
   maquinas: [
 ${maquinas.map(ficha).join('\n')}
   ],
-};
+${resumo}};
 `;
 }
 
@@ -246,8 +380,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
 
   const registros = lerCsv(readFileSync(entrada, 'utf8'));
-  const { maquinas, avisos, erros, observacoes } = montar(registros, { lugares, anterior });
+  const { maquinas, avisos, erros, observacoes, coletas } = montar(registros, { lugares, anterior });
   console.log(`${registros.length} registros lidos, ${maquinas.length} computadores.`);
+
+  // A coleta completa, se a pasta dela estiver ao lado do inventário. Sem a pasta, nada muda.
+  let programas = null;
+  const pastaDasColetas = join(dirname(resolve(entrada)), 'coletas');
+  if (existsSync(pastaDasColetas)) {
+    const lido = lerColetas(pastaDasColetas, coletas);
+    programas = lido.programas;
+    avisos.push(...lido.avisos);
+    console.log(`Coleta completa lida: ${SISTEMAS.map(([sistema, nome]) => `${programas?.[sistema]?.maquinas ?? 0} no ${nome}`).join(' e ')}.`);
+  }
   if (resolve(entrada).startsWith(site.endsWith(sep) ? site : site + sep)) avisos.push('O inventário está dentro da pasta do site. Ele tem número de série e patrimônio: guarde-o fora daqui.');
   const mostrar = (titulo, itens) => { if (itens.length) console.log(`\n${titulo}\n${itens.map((t) => `  - ${t}`).join('\n')}`); };
   mostrar('Para conferir:', avisos);
@@ -256,6 +400,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     mostrar('Não gravei nada. Para corrigir:', erros);
     process.exit(1);
   }
-  writeFileSync(destino, escrever(maquinas));
+  writeFileSync(destino, escrever(maquinas, programas));
   console.log(`\nGravado: ${destino}`);
 }

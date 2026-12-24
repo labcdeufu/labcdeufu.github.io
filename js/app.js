@@ -112,6 +112,9 @@
     desenharGrade();
     desenharSelecao();
     desenharMensagens();
+    // O letreiro "Agora no laboratório" (js/letreiro.js) lê esta mesma agenda.
+    window.LAB_AGENDA = agenda;
+    document.dispatchEvent(new CustomEvent('labcde:agenda'));
   }
 
   function guardarAgenda(agenda) {

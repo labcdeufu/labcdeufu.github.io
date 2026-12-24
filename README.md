@@ -123,6 +123,19 @@ node ferramentas/gerar-maquinas.mjs caminho/do/inventario.csv
 
 O inventário tem número de série, patrimônio e endereço de rede: fica fora do repositório, e nada disso vai para o site. Para marcar um computador como parado, troque a `situacao` dele para `'manutencao'` no arquivo gerado e escreva o motivo em `aviso`.
 
+Se a pasta `coletas` (a coleta completa de cada computador: programas instalados, pacotes do R e do Python, detalhes da máquina) estiver ao lado do `inventario.csv`, o mesmo comando acrescenta em `js/maquinas.js` a chave `programas`: o resumo de cada sistema, com o nome do programa, a versão e em quantas máquinas ele está. Só entram os programas de uma lista fixa de nomes; caminhos, contas, série e endereços de rede ficam na pasta da coleta, que também não entra no repositório. A página ainda não mostra esse resumo.
+
+Cada computador tem um endereço próprio: `https://labcdeufu.github.io/#pc-21` abre a página já com a ficha do computador 21, e `#pc-P`, a do computador do professor. É o endereço do QR code das etiquetas coladas nas máquinas; se ele mudar, as etiquetas impressas deixam de funcionar.
+
+## Letreiro "Agora no laboratório"
+
+A faixa escura logo abaixo do topo (`js/letreiro.js`) passa as manchetes do momento, como nos canais de notícias: se a sala está livre ou ocupada agora, o que vem a seguir, os horários livres do dia, onde o laboratório fica e um computador por dia, em rodízio.
+
+- As manchetes saem da mesma agenda que a página já recebeu e só mostram o que a agenda mostra a qualquer visitante (disciplina, docente e horário). A hora é a de Brasília, conferida a cada 15 segundos.
+- Com uma agenda de outro dia (guardada no aparelho e sem conexão para atualizar), o letreiro mostra só as manchetes fixas, para não afirmar o que não sabe.
+- O letreiro para com o mouse em cima, com o foco do teclado e no botão de pausa, que vale para as próximas visitas. Quem pediu menos movimento ao sistema vê as manchetes paradas.
+- O endereço do laboratório (Bloco 1J, sala 110) aparece em três lugares, que um teste mantém iguais: a seção "O laboratório", a manchete fixa em `index.html` e a de `js/letreiro.js`.
+
 ## Desenvolvimento
 
 ```

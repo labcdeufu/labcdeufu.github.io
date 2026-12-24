@@ -465,4 +465,43 @@ form p.dica { margin: -.6rem 0 0 1.8rem; color: var(--grafite); font-size: .9rem
   .fechar { width: 2.75rem; height: 2.75rem; }
 }
 @media (max-width: 350px) { .visao-dia .vaga:not([aria-pressed="true"])::before { content: none; } }
+/* ---------- Letreiro "Agora no laboratório" ---------- */
+.letreiro { display: flex; align-items: stretch; background: var(--noite); color: #e9ebf7; font-size: .9rem; line-height: 1.2; }
+.letreiro :focus-visible { outline-color: #fff; outline-offset: -3px; }
+.letreiro-selo { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: .6rem; margin: 0; padding: 0 1.9rem 0 1rem; background: var(--ipe); color: var(--noite); font: 600 .72rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - .9rem) 100%, 0 100%); }
+.letreiro-selo time { font-weight: 500; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.letreiro-vivo { width: .5rem; height: .5rem; border-radius: 50%; background: var(--noite); animation: letreiro-vivo 1.8s ease-in-out infinite; }
+@keyframes letreiro-vivo { 50% { opacity: .2; } }
+.letreiro-janela { flex: 1; min-width: 0; display: flex; align-items: center; margin-left: -.9rem; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent .6rem, #000 2.4rem, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(90deg, transparent .6rem, #000 2.4rem, #000 calc(100% - 2rem), transparent); }
+.letreiro-fita { display: flex; width: max-content; padding-left: 2.4rem; animation: letreiro var(--duracao, 60s) linear infinite; will-change: transform; }
+@keyframes letreiro { to { transform: translateX(var(--passo, -50%)); } }
+.letreiro:hover .letreiro-fita, .letreiro.parado .letreiro-fita { animation-play-state: paused; }
+.letreiro-fita.com-foco { animation: none; }
+.letreiro ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.letreiro li { display: flex; align-items: center; white-space: nowrap; }
+.letreiro li::after { content: ""; flex: none; width: .38rem; height: .38rem; margin: 0 1.5rem; background: var(--ipe); transform: rotate(45deg); }
+.letreiro li a { display: flex; align-items: center; gap: .6rem; padding: .78rem 0; color: inherit; text-decoration: none; border-radius: 6px; }
+.letreiro li a:hover .letreiro-texto { text-decoration: underline; text-underline-offset: .2em; }
+.letreiro-etiqueta { font: 500 .68rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ipe); }
+.letreiro-etiqueta.livre, .letreiro-etiqueta.ocupado, .letreiro-etiqueta.fechado { padding: .32rem .5rem; border-radius: 6px; }
+.letreiro-etiqueta.livre { background: var(--ipe); color: var(--noite); }
+.letreiro-etiqueta.ocupado { background: var(--azul); color: #fff; }
+.letreiro-etiqueta.fechado { box-shadow: inset 0 0 0 1px #8a8fa8; color: #dfe1ee; }
+.letreiro-pausa { flex: none; display: grid; place-items: center; width: 2.75rem; padding: 0; border: 0; background: none; color: #c9cce0; cursor: pointer; }
+.letreiro-pausa:hover { color: #fff; }
+.letreiro-pausa svg { fill: currentColor; }
+.letreiro-pausa[aria-pressed="false"] .i-retomar, .letreiro-pausa[aria-pressed="true"] .i-pausar { display: none; }
+@media (max-width: 760px) {
+  .letreiro { font-size: .86rem; }
+  .letreiro-resto { display: none; }
+  .letreiro-selo { padding-right: 1.6rem; gap: .5rem; }
+  .letreiro li::after { margin: 0 1.1rem; }
+}
+/* Quem pediu menos movimento vê as manchetes paradas e as percorre com o dedo ou com o teclado. */
+@media (prefers-reduced-motion: reduce) {
+  .letreiro-fita, .letreiro-vivo { animation: none; }
+  .letreiro-janela { overflow-x: auto; scrollbar-width: none; }
+  .letreiro ul[aria-hidden] { display: none; }
+  .letreiro-pausa { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }
